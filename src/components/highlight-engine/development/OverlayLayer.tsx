@@ -58,7 +58,8 @@ export function OverlayLayer({ overlay, blocks }: {
         .map(rect => ({ left: rect.left - origin.left, top: rect.top - origin.top, width: rect.width, height: rect.height }));
       const placedMarks: PlacedMark[] = [];
       for (const mark of overlay.marks ?? []) {
-        const rects = mergeLineRectangles(local(passageRange(root, mark.selection)?.getClientRects()));
+        // A page with no layout (a server or test document) has no boxes to read: it draws no marks.
+        const rects = mergeLineRectangles(local(passageRange(root, mark.selection)?.getClientRects?.()));
         if (rects.length) placedMarks.push({ id: mark.id, tone: mark.tone, attention: mark.attention, style: mark.style, line: mark.line, rects });
       }
       const placedPins: PlacedPin[] = [];
@@ -68,7 +69,7 @@ export function OverlayLayer({ overlay, blocks }: {
         if (!text) continue;
         const start = Math.min(pin.offset, text.length - 1);
         const range = passageRange(root, { blockId: pin.blockId, startOffset: start, endOffset: start + 1, selectedText: text.slice(start, start + 1) });
-        const rect = local(range?.getClientRects())[0];
+        const rect = local(range?.getClientRects?.())[0];
         if (!rect) continue;
         if (pin.placement === 'margin') {
           // Level with the line's baseline; the stylesheet sets it just outside the text's start edge.

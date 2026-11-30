@@ -6,3 +6,4 @@ export * from '../../narrative/useReadAloud';
 export * from '../../narrative/readAloudClips';
 export * from '../../narrative/soundtrack';
 export * from '../../narrative/readerText';
+export * from '../../narrative/readerHighlights';

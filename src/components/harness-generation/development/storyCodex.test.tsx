@@ -7,7 +7,8 @@ import { InMemoryHarnessGenerationRepository } from '../../../test-utils/InMemor
 import { createReplayTagger } from '../../../test-utils/replayTagger';
 import { writtenChapterReply } from '../../../test-utils/writtenChapter';
 import { installAudioMediaStubs, renderWithDevAudio } from '../../../test-utils/renderWithDevAudio';
-import { HarnessGenerationController, HarnessReaderSession, type HarnessGenerationModelAdapter } from '@seihouse/sen/harness-generation';
+import { HarnessGenerationController, HarnessReaderSession, type CodexPictureMaker, type HarnessGenerationModelAdapter } from '@seihouse/sen/harness-generation';
+import type { ReaderPreferenceStorage } from '@seihouse/sen/reader-runtime';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -49,13 +50,16 @@ const panel = () => document.querySelector<HTMLElement>('[data-testid="reader-pa
 const openCodex = () => click(byLabel('Open Codex'), 'Open Codex');
 const tab = (label: string) => click(button => button.getAttribute('role') === 'tab' && Boolean(button.textContent?.startsWith(label)), `the ${label} tab`);
 
-function Host({ controller, storyId }: { controller: HarnessGenerationController; storyId: string }) {
+interface HostOptions { codexPictures?: () => CodexPictureMaker; readerPreferences?: ReaderPreferenceStorage }
+
+function Host({ controller, storyId, codexPictures, readerPreferences }: { controller: HarnessGenerationController; storyId: string } & HostOptions) {
   const [state, setState] = useState(controller.snapshot());
   useEffect(() => { const stop = controller.subscribe(setState); return () => { stop(); }; }, [controller]);
-  return <HarnessReaderSession state={state} storyId={storyId} controller={controller} onClose={() => undefined} />;
+  return <HarnessReaderSession state={state} storyId={storyId} controller={controller} onClose={() => undefined}
+    codexPictures={codexPictures?.()} readerPreferences={readerPreferences} />;
 }
 
-const start = async () => {
+const start = async (options: HostOptions = {}) => {
   // Each chapter reply is written as the tagger hands it back; the writer's own
   // reply is it with the tags stripped (SENSEI, 2026-10-24).
   const { tagChapter, teach } = createReplayTagger(receipt);
@@ -76,19 +80,23 @@ const start = async () => {
     cast: [{ name: 'Ye Chen', role: 'Main character', isMainCharacter: true, relationshipToMC: 'Self' }] });
   await controller.generateNextChapter(story.id, 'test-model');
   await controller.generateNextChapter(story.id, 'test-model');
-  await act(async () => { root.render(renderWithDevAudio(<Host controller={controller} storyId={story.id} />)); });
+  await act(async () => { root.render(renderWithDevAudio(<Host controller={controller} storyId={story.id} {...options} />)); });
   await flush();
   return { controller, storyId: story.id };
 };
 
+// The chapter's overlay measures the page: the Codex names it lights are drawn where their words are.
+const rects = Range.prototype.getClientRects;
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  Range.prototype.getClientRects = () => [{ left: 100, top: 200, right: 170, bottom: 222, width: 70, height: 22 }] as unknown as DOMRectList;
   installAudioMediaStubs();
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
 });
-afterEach(() => { act(() => root.unmount()); container.remove(); });
+afterEach(() => { act(() => root.unmount()); container.remove(); vi.unstubAllGlobals(); Range.prototype.getClientRects = rects; });
 
 describe('The Codex in the HARNESS Reader', { timeout: 20_000 }, () => {
   it('shows who the story has met, what they carry and can do, and their first words', async () => {
@@ -168,5 +176,108 @@ describe('The Codex in the HARNESS Reader', { timeout: 20_000 }, () => {
     expect(paragraph.textContent).toContain('He tested its weight.');
     expect(scrolled.mock.contexts).toContain(paragraph);
     expect(paragraph.hasAttribute('data-codex-lit')).toBe(true);
+  });
+});
+
+describe('Codex names in the HARNESS Reader', { timeout: 20_000 }, () => {
+  const names = () => [...document.querySelectorAll<HTMLElement>('[data-testid="harness-reader"] .reader-codex-name')];
+  const nameMarks = () => [...document.querySelectorAll<HTMLElement>('[data-testid="harness-reader"] .sen-overlay-mark[data-overlay-id^="codex-name:"]')];
+  const card = () => document.querySelector<HTMLElement>('[data-testid="reader-name-card"]');
+  const open = async (name: HTMLElement) => { await act(async () => { name.click(); }); await flush(); };
+  // A name has a place on the screen, inside the reading area, so its card has somewhere to sit.
+  const bounds = HTMLElement.prototype.getBoundingClientRect;
+  beforeEach(() => {
+    HTMLElement.prototype.getBoundingClientRect = function place(this: HTMLElement) {
+      return (this.classList.contains('reader-codex-name')
+        ? { left: 100, top: 200, right: 170, bottom: 222, width: 70, height: 22, x: 100, y: 200 }
+        : { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0 }) as DOMRect;
+    };
+  });
+  afterEach(() => { HTMLElement.prototype.getBoundingClientRect = bounds; });
+  const memory = (): ReaderPreferenceStorage & { values: Map<string, string> } => {
+    const values = new Map<string, string>();
+    return { values, read: key => values.get(key) ?? null, write: (key, value) => { values.set(key, value); }, remove: key => { values.delete(key); } };
+  };
+
+  it('lights each name the story has met, in its Color Code, and opens the Codex card over the chapter from one', async () => {
+    await start();
+    const chapter = document.querySelector<HTMLElement>('[data-chapter-number]')!;
+    // The names are the chapter's own words: the passage reads exactly as it did.
+    expect(names().length).toBeGreaterThan(0);
+    names().forEach(name => expect([name.textContent, name.dataset.colorCode, name.getAttribute('role')]).toEqual(['Ye Chen', 'mainCharacter', 'button']));
+    expect(chapter.querySelector('[data-sen-text-block]')!.textContent).not.toContain('[[');
+    // Each is lit by the Highlight Engine: a highlight behind its words, until the reader chooses another style.
+    expect(nameMarks().length).toBe(names().length);
+    nameMarks().forEach(mark => expect(mark.dataset.style).toBeUndefined());
+    expect(nameMarks()[0].style.background).toContain('--color-entity-mc');
+
+    expect(card()).toBeNull();
+    await open(names()[0]);
+    // The card is the Codex's own card for them. With no host pictures there is nothing to manifest.
+    expect(card()!.getAttribute('aria-label')).toBe('Ye Chen: Codex card');
+    expect(card()!.textContent).toContain('Ye Chen');
+    expect(card()!.textContent).toContain('Main character');
+    expect(card()!.querySelector('[data-testid="codex-manifest"]')).toBeNull();
+    // The chapter stays as it was behind it; the same name again closes it.
+    expect(chapter.isConnected).toBe(true);
+    await open(names()[0]);
+    expect(card()).toBeNull();
+    // From the keyboard: Enter opens it and moves into it, Escape closes it and gives the name back its place.
+    await act(async () => { names()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+    await flush();
+    expect(document.activeElement).toBe(card());
+    await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    expect(card()).toBeNull();
+    expect(document.activeElement).toBe(names()[0]);
+    // A press anywhere else closes it too.
+    await open(names()[0]);
+    await act(async () => { chapter.dispatchEvent(new Event('pointerdown', { bubbles: true })); });
+    expect(card()).toBeNull();
+  });
+
+  it('manifests from the card over the chapter: the look is written first, then the picture is made and the card wears it', async () => {
+    const kept: Record<string, string> = {};
+    const manifest = vi.fn<CodexPictureMaker['manifest']>(async made => { kept[made.key] = 'blob:ye-chen'; });
+    const { controller } = await start({ codexPictures: () => ({ pictureOf: key => kept[key], manifest }) });
+    const yeChen = controller.snapshot().codexEntries.find(entry => entry.name === 'Ye Chen')!.id;
+    await open(names()[0]);
+    const button = () => card()!.querySelector<HTMLButtonElement>('[data-testid="codex-manifest"] button')!;
+    expect(button().textContent).toBe('Manifest');
+    expect(card()!.querySelector('img')).toBeNull();
+    await act(async () => { button().click(); });
+    await flush(20);
+    // The host is handed a written look, never asked to picture someone the story has not described.
+    expect(manifest).toHaveBeenCalledWith({ key: yeChen, subject: 'character', name: 'Ye Chen', look: { summary: 'A lean young man with dark hair.', traits: { build: 'lean', hair: 'dark' } } });
+    expect(card()!.querySelector<HTMLImageElement>('img')!.src).toBe('blob:ye-chen');
+    expect(button().textContent).toBe('Manifest again');
+    // The Codex's own card wears the same picture.
+    await openCodex();
+    expect(codex()!.querySelector<HTMLImageElement>('[data-testid="codex-character"] img')!.src).toBe('blob:ye-chen');
+  });
+
+  it('Reader Settings → Highlights chooses how names are lit, or turns them off, and keeps the choice on the device', async () => {
+    const preferences = memory();
+    await start({ readerPreferences: preferences });
+    await click(byLabel('Reader Settings'), 'Reader Settings');
+    await tab('Highlights');
+    const choose = async (name: string, value: string) => {
+      await act(async () => { document.querySelector<HTMLInputElement>(`input[name="${name}"][value="${value}"]`)!.click(); });
+      await flush();
+    };
+    await choose('reader-name-highlight-style', 'underline');
+    expect(nameMarks().length).toBeGreaterThan(0);
+    nameMarks().forEach(mark => expect([mark.dataset.style, mark.dataset.line]).toEqual(['underline', 'solid']));
+    await choose('reader-name-highlight-style', 'dotted');
+    nameMarks().forEach(mark => expect([mark.dataset.style, mark.dataset.line]).toEqual(['underline', 'dotted']));
+    expect(JSON.parse(preferences.values.get('highlight-settings')!)).toMatchObject({ names: true, style: 'dotted' });
+    // Off: the chapter is plain prose again, with nothing to open.
+    await choose('reader-name-highlights', 'off');
+    expect(names()).toEqual([]);
+    expect(nameMarks()).toEqual([]);
+    expect(document.querySelector('input[name="reader-name-highlight-style"]')).toBeNull();
+    expect(JSON.parse(preferences.values.get('highlight-settings')!)).toMatchObject({ names: false });
+    await click(button => button.textContent?.trim() === 'Reset highlights', 'Reset highlights');
+    expect(names().length).toBeGreaterThan(0);
+    nameMarks().forEach(mark => expect(mark.dataset.style).toBeUndefined());
   });
 });

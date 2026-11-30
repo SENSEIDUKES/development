@@ -14,18 +14,21 @@ import {
   createClipSpeechEngine,
   createWebSpeechEngine,
   createReaderStoryState,
+  readReaderHighlightSettings,
   readReaderTextSettings,
   readSoundtrackChoice,
   resolveReaderOpeningChapter,
   setReaderChapterRead,
   resolveReaderText,
   useReadAloud,
+  writeReaderHighlightSettings,
   writeReaderTextSettings,
   writeSoundtrackChoice,
   type ReadAloudLine,
   type ReadAloudScript,
   type ReadAloudVoicePicks,
   type ReaderFonts,
+  type ReaderHighlightSettings,
   type ReaderPreferenceStorage,
   type ReaderStateRepository,
   type ReaderStoryState,
@@ -39,6 +42,7 @@ import { pendingChapterDirection } from '../shared/chapterDirection';
 import { chapterRewriteGap, latestStoryChapter } from '../shared/chapterRewrite';
 import { type CodexPictureMaker, type CodexPictures } from '../shared/storyCodex';
 import { storyCodexOf } from '../shared/storyKnowledge';
+import { codexNameCards, codexNameHighlighter, type CodexNameCard } from '../shared/codexNames';
 import { BlueprintArcPage } from './BlueprintArcPage';
 import { ChapterAuthoring, type ChapterAuthoringHandle } from './ChapterAuthoring';
 import type { CreateTagLit } from './createTags';
@@ -46,7 +50,10 @@ import { ChapterRewrite } from './ChapterRewrite';
 import { FatePage } from './FatePage';
 import { ProseChapterBody } from './ProseChapterBody';
 import { ReaderBottomBar } from './ReaderBottomBar';
-import type { ReaderChapter, ReaderChapterBody } from './readerChapterBody';
+import type { ReaderChapter, ReaderChapterBody, ReaderCodexNames } from './readerChapterBody';
+import type { CodexCardManifest } from './codexCardParts';
+import { ReaderNameCard } from './ReaderNameCard';
+import { useCodexManifest } from './useCodexManifest';
 import { ReaderPanel } from './ReaderPanel';
 import { ReaderSettingsSheet, type ReaderDeviceNarration } from './ReaderSettingsSheet';
 import { ReaderTopBar } from './ReaderTopBar';
@@ -306,6 +313,12 @@ export function HarnessReaderSession({
     writeReaderTextSettings(readerPreferences, next);
   }, [readerPreferences]);
   const text = useMemo(() => resolveReaderText(textSettings, readerFonts), [textSettings, readerFonts]);
+  // Whether the Codex's names glow in the chapter, and how: kept on the device.
+  const [highlightSettings, setHighlightSettings] = useState<ReaderHighlightSettings>(() => readReaderHighlightSettings(readerPreferences));
+  const changeHighlights = useCallback((next: ReaderHighlightSettings) => {
+    setHighlightSettings(next);
+    writeReaderHighlightSettings(readerPreferences, next);
+  }, [readerPreferences]);
   const chaptersRef = useRef(chapters);
   chaptersRef.current = chapters;
 
@@ -443,6 +456,33 @@ export function HarnessReaderSession({
   // The story's language sets the frame's direction: a right-to-left story reads, and is steered, right to left.
   const direction = getSenTextDirection(language);
   const blocks = useMemo(() => (chapter ? chapterBlocks(chapter) : []), [chapter]);
+  // The names the chapter lights: every card the Codex holds as of this chapter, so a name glows
+  // only once the story has met it, and nothing a later chapter brings is given away. Create mode
+  // lights the chapter's tags instead.
+  const namesLit = highlightSettings.names && !(creating && creator);
+  const shownChapterNumber = chapter?.chapterNumber;
+  const nameCards = useMemo((): CodexNameCard[] => {
+    if (!namesLit || shownChapterNumber === undefined) return [];
+    const reached = chapters.filter(entry => entry.chapterNumber <= shownChapterNumber);
+    return codexNameCards(storyCodexOf(state, storyId, reached, { reachedOnly: reached.length < chapters.length }), entries);
+  }, [namesLit, shownChapterNumber, chapters, state, storyId, entries]);
+  // The card open over the chapter: whose it is, and the name it was opened from.
+  const [openName, setOpenName] = useState<{ key: string; anchor: HTMLElement; byKeyboard: boolean }>();
+  const closeName = useCallback(() => setOpenName(undefined), []);
+  const nameStyle = highlightSettings.style;
+  const codexNames = useMemo((): ReaderCodexNames | undefined => (nameCards.length ? {
+    highlighter: codexNameHighlighter(nameCards), style: nameStyle,
+    // The same name again closes its card.
+    onOpen: (card, name, byKeyboard) => setOpenName(current => (current?.anchor === name ? undefined : { key: card.key, anchor: name, byKeyboard })),
+  } : undefined), [nameCards, nameStyle]);
+  // The card belongs to the chapter on screen: another chapter, a page or panel over it, or the writing screen closes it.
+  useEffect(() => setOpenName(undefined), [chapter?.id, layer, writer.writing, namesLit]);
+  // A card without a current look has it written first, from the story's own words, then pictured.
+  const pictures = useMemo((): CodexPictures | undefined => codexPictures && {
+    pictureOf: codexPictures.pictureOf,
+    manifest: async card => codexPictures.manifest({ ...card, look: card.look ?? await controller.describeCodexLook(storyId, card.key) }),
+  }, [codexPictures, controller, storyId]);
+  const nameManifest = useCodexManifest(pictures);
   const mixer = useOptionalReaderMixer();
   // A spoken line the host has a saved clip for plays that clip; every other line is read by the device.
   // The host is also told the lines that follow, so a voice made on the device can be made ahead of the reader.
@@ -587,6 +627,14 @@ export function HarnessReaderSession({
     return Boolean(rewritten);
   };
 
+  // The card a glowing name opened, and Manifest on it when its kind has a picture and the host makes them.
+  const openCard = openName && nameCards.find(card => card.key === openName.key);
+  const picturedAs = openCard?.picture?.card;
+  const nameArt: CodexCardManifest | undefined = openCard?.picture && pictures ? {
+    picture: pictures.pictureOf(openCard.key), making: Boolean(nameManifest.making[openCard.key]), problem: nameManifest.problems[openCard.key], cost: renderCost?.('picture'),
+    ...(picturedAs ? { onManifest: () => nameManifest.manifest(picturedAs) } : {}),
+  } : undefined;
+
   const panel = layer?.kind === 'panel' ? layer.id : undefined;
   return <>
     {renderHostTools?.({ chapterId: chapter?.id ?? 'no-chapter', busy: covered, interruptPlayback: readAloud.interrupt, createMode: sounds && { sounds },
@@ -614,7 +662,7 @@ export function HarnessReaderSession({
             highlight={highlight} reading={reading} lit={createLit} onLight={setCreateLit} />
         : chapter
         ? <ChapterBody chapter={chapter} blocks={blocks} locale={story.originalLanguage} articleRef={articleRef}
-            highlight={highlight} reading={reading} text={text} />
+            highlight={highlight} reading={reading} text={text} codexNames={codexNames} />
         : <section className="py-16 text-center" aria-label="Story start">
             <h1 className="font-display text-3xl text-(--reader-light)">{story.title}</h1>
             <p className="mt-3 text-sm text-(--reader-text-dim)">
@@ -661,11 +709,7 @@ export function HarnessReaderSession({
         onReadChapter={readChapter} />
     </ReaderPanel>
     <ReaderPanel open={panel === 'codex'} onClose={closeLayer} labelledBy="codex-panel-title" testId="reader-panel-codex" peek={codexPeek}>
-      <ReaderCodex state={state} storyId={storyId} chapters={chapters} storyTitle={story.title} onBack={closeLayer} manifestCost={renderCost?.('picture')} pictures={codexPictures && {
-        pictureOf: codexPictures.pictureOf,
-        // A card without a current look has it written first, from the story's own words, then pictured.
-        manifest: async card => codexPictures.manifest({ ...card, look: card.look ?? await controller.describeCodexLook(storyId, card.key) }),
-      }}
+      <ReaderCodex state={state} storyId={storyId} chapters={chapters} storyTitle={story.title} onBack={closeLayer} manifestCost={renderCost?.('picture')} pictures={pictures}
         onReadPassage={revealPassage} onReadChapter={revealChapter}
         // A reader's own story: they may promote a minor figure to a card and fill it in.
         onPromote={creator ? async key => (await controller.promoteCodexEntry(storyId, key)).entryId : undefined}
@@ -673,7 +717,10 @@ export function HarnessReaderSession({
     </ReaderPanel>
     <ReaderSettingsSheet open={layer?.id === 'settings'} onClose={closeLayer} readAloud={readAloud} language={language}
       mixer={mixer} section={layer?.id === 'settings' ? layer.section : undefined} soundtrack={{ choice: soundtrackChoice, onChoice: chooseSoundtrack, pieces: pieces ?? [] }}
-      text={{ settings: textSettings, onChange: changeText, fonts: readerFonts }} deviceNarration={deviceNarration} />
+      text={{ settings: textSettings, onChange: changeText, fonts: readerFonts }} highlights={{ settings: highlightSettings, onChange: changeHighlights }}
+      deviceNarration={deviceNarration} />
+    {openName && openCard && <ReaderNameCard key={openCard.key} card={openCard} anchor={openName.anchor} byKeyboard={openName.byKeyboard} direction={direction}
+      topBar={barRef} bottomBar={playerRef} onClose={closeName} art={nameArt} picture={pictures?.pictureOf(openCard.key)} />}
     {writing}
   </>;
 }

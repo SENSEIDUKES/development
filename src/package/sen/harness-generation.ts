@@ -175,6 +175,15 @@ export {
   type StoryCodexRecord,
 } from '../../components/harness-generation/shared/storyCodex';
 export {
+  codexNameCards,
+  codexNameHighlighter,
+  codexNameMentions,
+  type CodexNameCard,
+  type CodexNameCategory,
+  type CodexNameMention,
+  type CodexNameTerm,
+} from '../../components/harness-generation/shared/codexNames';
+export {
   STORY_KNOWLEDGE_CATEGORIES,
   storyCodexOf,
   storyKnowledge,
@@ -288,11 +297,11 @@ export { ReaderAudioNote } from '../../components/harness-generation/development
 export { ReaderPanel, useWideReader } from '../../components/harness-generation/development/ReaderPanel';
 export type { ReaderLayer } from '../../components/harness-generation/development/HarnessReaderSession';
 export type { ReaderDeviceNarration } from '../../components/harness-generation/development/ReaderSettingsSheet';
-export type { ReaderChapter, ReaderChapterBody, ReaderChapterBodyProps } from '../../components/harness-generation/development/readerChapterBody';
+export type { ReaderChapter, ReaderChapterBody, ReaderChapterBodyProps, ReaderCodexNames } from '../../components/harness-generation/development/readerChapterBody';
 export type { NarrationHighlight } from '../../components/harness-generation/development/useFollowNarration';
 export { FatePage } from '../../components/harness-generation/development/FatePage';
 export { StoryCodex } from '../../components/harness-generation/development/StoryCodex';
-export { CodexCardArt, CodexCardButton, CodexProfileHeader, type CodexCardCategory } from '../../components/harness-generation/development/codexCardParts';
+export { CodexCardArt, CodexCardButton, CodexManifestControl, CodexProfileHeader, type CodexCardCategory, type CodexCardManifest } from '../../components/harness-generation/development/codexCardParts';
 export { BlueprintArcPage } from '../../components/harness-generation/development/BlueprintArcPage';
 export { useNextChapterWriter, type NextChapterWriter } from '../../components/harness-generation/development/useNextChapterWriter';
 export {

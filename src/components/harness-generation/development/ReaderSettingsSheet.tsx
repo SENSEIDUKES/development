@@ -3,8 +3,9 @@ import { useReaderMixerState, type ReaderMixer } from '@seihouse/audio-player';
 import { SEITabs, SEITabsList, SEITabsTrigger, SEITabsPanel } from '@seihouse/ui';
 import { Play, RotateCcw, X } from 'lucide-react';
 import {
-  DEFAULT_READER_FONTS, DEFAULT_READER_TEXT_SETTINGS, READ_ALOUD_RATES, READ_ALOUD_ROLES, READER_LINE_SPACINGS, READER_TEXT_SIZES, READER_TEXT_WEIGHTS, resolveReaderText,
-  type ReadAloud, type ReadAloudRole, type ReadAloudVoice, type ReaderFonts, type ReaderTextSettings, type SoundtrackChoice,
+  DEFAULT_READER_FONTS, DEFAULT_READER_HIGHLIGHT_SETTINGS, DEFAULT_READER_TEXT_SETTINGS, READ_ALOUD_RATES, READ_ALOUD_ROLES, READER_LINE_SPACINGS, READER_NAME_HIGHLIGHT_STYLES,
+  READER_TEXT_SIZES, READER_TEXT_WEIGHTS, resolveReaderText,
+  type ReadAloud, type ReadAloudRole, type ReadAloudVoice, type ReaderFonts, type ReaderHighlightSettings, type ReaderTextSettings, type SoundtrackChoice,
 } from '@seihouse/sen/reader-runtime';
 import type { SceneAudioTrack } from '@seihouse/sen/audio';
 import { getSenLanguageLabel, normalizeSenLanguageCode } from '../../../lib/language';
@@ -105,6 +106,29 @@ function TextSettings({ settings, fonts, onChange }: { settings: ReaderTextSetti
 }
 
 /**
+ * Highlights: whether the names the Codex knows glow in the chapter, and how.
+ * The styles are the Highlight Engine's own, the ones Create mode draws its
+ * tags with. The chapter itself previews them, beside the half-height sheet.
+ */
+function HighlightSettings({ settings, onChange }: { settings: ReaderHighlightSettings; onChange: (next: ReaderHighlightSettings) => void }) {
+  return <section aria-labelledby="reader-settings-highlights" data-testid="reader-settings-highlights">
+    <h3 id="reader-settings-highlights" className="sr-only">Highlights</h3>
+    <p className="reader-settings-help mb-3">Names the story has met glow in the chapter. Tap one to open its card.</p>
+    <div className="reader-settings-group">
+      <PillChoice title="Codex names" name="reader-name-highlights" value={settings.names ? 'on' : 'off'}
+        onChange={value => onChange({ ...settings, names: value === 'on' })}
+        options={[{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }]} />
+      {settings.names && <PillChoice title="Style" name="reader-name-highlight-style" value={settings.style} onChange={style => onChange({ ...settings, style })}
+        options={READER_NAME_HIGHLIGHT_STYLES.map(style => ({ value: style.id, label: style.label }))} />}
+    </div>
+    <button type="button" onClick={() => onChange(DEFAULT_READER_HIGHLIGHT_SETTINGS)}
+      className="reader-settings-reset">
+      <RotateCcw className="h-4 w-4" aria-hidden /> Reset highlights
+    </button>
+  </section>;
+}
+
+/**
  * The audio player's mixer view, built from the SEIHouse UI controls. It loads
  * when the Audio category first opens, so reading never waits for it.
  */
@@ -120,7 +144,7 @@ function AudioPresets({ mixer }: { mixer: ReaderMixer }) {
   </div>;
 }
 
-type SettingsSection = 'text' | 'audio' | 'narration';
+type SettingsSection = 'text' | 'highlights' | 'audio' | 'narration';
 
 /**
  * A host's own narration voice, used in place of the device's voice (NovelExpanded:
@@ -141,10 +165,10 @@ export interface ReaderDeviceNarration {
  * Reader Settings: one of the Reader's panels, beside the chapter on laptops
  * and a sheet from the bottom on phones, so the chapter stays in view and
  * shows each text change as it is made. Persistent category tabs expose one
- * task at a time: Text, Audio, or Narration. The mixer and saved preferences
+ * task at a time: Text, Highlights, Audio, or Narration. The mixer and saved preferences
  * remain the owners of all changes; switching tabs does not reset them.
  */
-export function ReaderSettingsSheet({ open, onClose, readAloud, language, mixer, section, soundtrack, text, deviceNarration }: {
+export function ReaderSettingsSheet({ open, onClose, readAloud, language, mixer, section, soundtrack, text, highlights, deviceNarration }: {
   open: boolean;
   onClose: () => void;
   readAloud: ReadAloud;
@@ -158,6 +182,8 @@ export function ReaderSettingsSheet({ open, onClose, readAloud, language, mixer,
   soundtrack?: { choice: SoundtrackChoice; onChoice: (choice: SoundtrackChoice) => void; pieces: readonly SceneAudioTrack[] };
   /** The reader's text settings and the fonts on offer. Without them there is no Text section. */
   text?: { settings: ReaderTextSettings; onChange: (next: ReaderTextSettings) => void; fonts: ReaderFonts };
+  /** The reader's highlight settings. Without them there is no Highlights section. */
+  highlights?: { settings: ReaderHighlightSettings; onChange: (next: ReaderHighlightSettings) => void };
   /** The host's narration made on this device, when it has one: shown first in Narration. */
   deviceNarration?: ReaderDeviceNarration;
 }) {
@@ -179,6 +205,7 @@ export function ReaderSettingsSheet({ open, onClose, readAloud, language, mixer,
         </div>
         <SEITabsList aria-label="Reader settings categories" className="reader-settings-tabs">
           {text && <SEITabsTrigger value="text" className="reader-settings-tab">Text</SEITabsTrigger>}
+          {highlights && <SEITabsTrigger value="highlights" className="reader-settings-tab">Highlights</SEITabsTrigger>}
           {mixer && <SEITabsTrigger value="audio" className="reader-settings-tab">Audio</SEITabsTrigger>}
           <SEITabsTrigger value="narration" className="reader-settings-tab">Narration</SEITabsTrigger>
         </SEITabsList>
@@ -186,6 +213,9 @@ export function ReaderSettingsSheet({ open, onClose, readAloud, language, mixer,
       <div className="reader-settings-body">
         {text && <SEITabsPanel value="text" className="reader-settings-page">
           <TextSettings settings={text.settings} fonts={text.fonts} onChange={text.onChange} />
+        </SEITabsPanel>}
+        {highlights && <SEITabsPanel value="highlights" className="reader-settings-page">
+          <HighlightSettings settings={highlights.settings} onChange={highlights.onChange} />
         </SEITabsPanel>}
         {mixer && <SEITabsPanel value="audio" className="reader-settings-page">
         <section aria-label="Audio" data-testid="reader-settings-audio">

@@ -173,10 +173,10 @@ export function resolveCharacterRelationshipColorCode(
   );
 
   if (isMainCharacter) return 'mainCharacter';
-  if (/(enemy|rival|nemesis|antagonist|hostile|villain|hate)/.test(relationship)) return 'enemy';
+  if (/(enemy|enemies|rival|nemesis|antagonist|hostile|villain|hate)/.test(relationship)) return 'enemy';
   if (/(mentor|master|teacher|elder)/.test(relationship) || /(mentor|master|teacher|elder)/.test(role)) return 'mentor';
   if (/(lover|wife|husband|fianc[ée]?|partner|spouse|concubine|dao companion)/.test(relationship)) return 'bond';
-  if (/(friend|ally|brother|sister|companion|comrade|loyal)/.test(relationship)) return 'ally';
+  if (/(friend|ally|allies|allied|brother|sister|companion|comrade|loyal)/.test(relationship)) return 'ally';
   if (/(unknown|stranger|neutral|mystery)/.test(relationship)) return 'unknown';
   // Portrait and species metadata describe the Codex record; relationship is
   // the only approved source of a Character Color Code.

@@ -20,6 +20,7 @@ import { deriveConditions, type ConditionFlag } from './conditions';
 import { leftOutTagFlags, minorFiguresSeen, type LeftOutTagFlag } from './minorFigures';
 import { derivePlaces } from './places';
 import { deriveTies, tiesOfEntry } from './ties';
+import type { TieStance } from '../../../narrative/ties';
 import {
   codexEntryIdsNamedBy,
   deriveHoldings,
@@ -196,7 +197,7 @@ export interface CodexCharacter {
   /** Where they are now, from the latest place tag, with the passage where they arrived. Absent while no tag gave one. */
   place?: { text: string; passage: CodexPassage };
   /** How they stand with others now, from each pair's latest tie tag, with the passage that showed it. Absent while no tag gave one. */
-  ties?: Array<{ with: string; text: string; passage: CodexPassage }>;
+  ties?: Array<{ with: string; text: string; stance?: TieStance; passage: CodexPassage }>;
   /** Things they hold now, in the order they came to hold them. */
   things: HeldThing[];
   /** Abilities they are learning or know. */
@@ -584,7 +585,7 @@ export function deriveStoryCodex({ entries, chapters, world, mainCharacterName, 
         ...character,
         ...(conditions.length ? { conditions } : {}),
         ...(place ? { place: { text: place.place, passage: passage(place.passage) } } : {}),
-        ...(ties.length ? { ties: ties.map(tie => ({ with: tie.with, text: tie.tie, passage: passage(tie.passage) })) } : {}),
+        ...(ties.length ? { ties: ties.map(tie => ({ with: tie.with, text: tie.tie, ...(tie.stance ? { stance: tie.stance } : {}), passage: passage(tie.passage) })) } : {}),
       };
     });
 

@@ -127,10 +127,6 @@ describe('Color Codes', () => {
     expect(resolveCharacterRelationshipColorCode({ relationshipToMC: 'enemy of MC' })).toBe('enemy');
     // Current hostility must win over historical affinity on cards, links, and the Karma graph.
     expect(resolveCharacterRelationshipColorCode({ relationshipToMC: 'former ally, now enemy' })).toBe('enemy');
-    // A tie is said of two people at once, so it is often plural.
-    expect(resolveCharacterRelationshipColorCode({ relationshipToMC: 'sworn enemies' })).toBe('enemy');
-    expect(resolveCharacterRelationshipColorCode({ relationshipToMC: 'wary allies' })).toBe('ally');
-    expect(resolveCharacterRelationshipColorCode({ relationshipToMC: 'allied by oath' })).toBe('ally');
     expect(resolveCharacterRelationshipColorCode({ relationshipToMC: 'fiancée' })).toBe('bond');
     expect(resolveCharacterRelationshipColorCode({ relationshipToMC: 'sect elder' })).toBe('mentor');
     expect(resolveCharacterRelationshipColorCode({ relationshipToMC: 'unknown traveller' })).toBe('unknown');

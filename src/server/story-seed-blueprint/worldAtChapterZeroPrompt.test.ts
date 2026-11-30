@@ -178,8 +178,8 @@ describe('The world builder asks for every Codex card kind', () => {
     const character = WORLD_CARD_KINDS.find(kind => kind.id === 'character')!;
     for (const slot of character.slots) {
       // The main character is the main character: they have no role beside the
-      // story and no tie to themselves. Aliases are the author's alone.
-      if (slot.aliases || slot.id === 'role' || slot.id === 'connectionToMC') continue;
+      // story, and no stance toward or tie to themselves. Aliases are the author's alone.
+      if (slot.aliases || slot.id === 'role' || slot.id === 'stance' || slot.id === 'connectionToMC') continue;
       expect(slots, `main character: ${slot.id}`).toContain(slot.id);
     }
     expect(slots).toContain('backgroundProfile');

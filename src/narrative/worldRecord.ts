@@ -64,6 +64,13 @@ export interface WorldCardKind {
  */
 export const CONDITIONS_SLOT = 'status';
 
+/**
+ * The slot that holds a character's or a faction's stance toward the main
+ * character when the story opens: one of the standard words (`TIE_STANCES`,
+ * `narrative/ties`). The main character has none.
+ */
+export const STANCE_SLOT = 'stance';
+
 export const WORLD_CARD_KINDS: readonly WorldCardKind[] = [
   {
     id: 'character',
@@ -96,6 +103,7 @@ export const WORLD_CARD_KINDS: readonly WorldCardKind[] = [
       { id: 'knows', label: 'Knows', test: 'both', changes: true, asks: 'the abilities they already know, by name' },
       { id: 'status', label: 'Conditions', test: 'both', changes: true, asks: 'each lasting condition they are in when the story opens, one per line, written as the Conditions rule says; blank when they are well' },
       { id: 'goals', label: 'Goals and debts', test: 'save-game', changes: true, asks: 'what they want, hold to, or owe' },
+      { id: 'stance', label: 'Stance', test: 'save-game', changes: true, asks: 'which side they are on toward the main character when the story opens, in exactly one word: ally, hostile, neutral or unknown' },
       { id: 'connectionToMC', label: 'Tie to the main character', test: 'save-game', changes: true, asks: 'how they stand with the main character' },
       { id: 'ties', label: 'Ties', test: 'save-game', changes: true, asks: 'who else they are allied, related, hostile or bound to' },
       { id: 'belongsTo', label: 'Belongs to', test: 'save-game', changes: true, asks: 'the factions they belong to, by name' },
@@ -157,6 +165,7 @@ export const WORLD_CARD_KINDS: readonly WorldCardKind[] = [
       { id: 'standing', label: 'Standing', test: 'save-game', changes: true, asks: 'where it stands: rising, ruling, falling, fallen' },
       { id: 'alignment', label: 'Alignment', test: 'save-game', changes: false, asks: 'what it says it stands for' },
       { id: 'ties', label: 'Ties', test: 'save-game', changes: true, asks: 'the factions it is allied with, rivals with, at war with or vassal to' },
+      { id: 'stance', label: 'Stance', test: 'save-game', changes: true, asks: 'which side it is on toward the main character when the story opens, in exactly one word: ally, hostile, neutral or unknown' },
       { id: 'connectionToMC', label: 'Tie to the main character', test: 'save-game', changes: true, asks: 'how it stands with the main character' },
       { id: 'description', label: 'What it is', test: 'save-game', changes: false, asks: 'its hierarchy and what it believes, in one line' },
     ],

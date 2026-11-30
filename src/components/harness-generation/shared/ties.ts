@@ -1,7 +1,7 @@
 import { splitSentences } from '../../highlight-engine/shared/manuscript';
 import type { CodexEntry } from '../../../narrative/holdings';
 import { isTieTagWord, type WordTag } from '../../../narrative/marks';
-import { TIE_KIND, tieId, type TieAttachment, type TiePayload } from '../../../narrative/ties';
+import { TIE_KIND, readTieStance, tieId, type TieAttachment, type TiePayload, type TieStance } from '../../../narrative/ties';
 import type { WorldRecord } from '../../../narrative/worldRecord';
 import { normalizeIdentityLabel } from './canonicalProjection';
 import { holdingName, pointedSentence, type CodexEntryResolver, type HoldingPassage } from './holdings';
@@ -23,7 +23,12 @@ export type ReadTieTag =
   | { ok: true; tie: Omit<TiePayload, 'origin'> }
   | { ok: false; problem: string };
 
-/** One word tag read as a tie: the first name, the second, then how they stand now. */
+/**
+ * One word tag read as a tie: the first name, the second, the standard stance,
+ * then how they stand now in the story's own words. A tag whose third part is
+ * not a standard stance is still a tie: it keeps its words and gives no
+ * stance, so the pair's stance stays as it was and nothing is guessed.
+ */
 export function readTieTag(tag: WordTag): ReadTieTag {
   if (!isTieTagWord(tag.word)) return { ok: false, problem: `a ${tag.word} tag is not a tie` };
   const [first, second, ...rest] = tag.parts;
@@ -32,11 +37,13 @@ export function readTieTag(tag: WordTag): ReadTieTag {
   const other = second ? holdingName(second) : undefined;
   if (!other) return { ok: false, problem: `a tie tag for ${named.name} named no one to be tied to` };
   if ('note' in other) return { ok: false, problem: `‘${other.note}’ is a note about the story, not a name, so its tie tag was set aside` };
-  const tie = rest.join('; ').trim();
+  const stance = readTieStance(rest[0]);
+  // The stance alone is a whole tie: its word is then how they stand.
+  const tie = (stance ? rest.slice(1) : rest).join('; ').trim() || stance || '';
   if (!tie) return { ok: false, problem: `a tie tag for ${named.name} and ${other.name} said nothing about how they stand` };
   if (tie.split(/\s+/).length > TIE_WORD_LIMIT) return { ok: false, problem: `a tie tag for ${named.name} and ${other.name} told what happened instead of how they stand, so it was set aside` };
   if (normalizeIdentityLabel(named.name) === normalizeIdentityLabel(other.name)) return { ok: false, problem: `a tie tag tied ${named.name} to themselves, so it was set aside` };
-  return { ok: true, tie: { subject: { name: named.name }, other: { name: other.name }, tie } };
+  return { ok: true, tie: { subject: { name: named.name }, other: { name: other.name }, tie, ...(stance ? { stance } : {}) } };
 }
 
 export interface TiePlacement {
@@ -112,6 +119,8 @@ export const resolveTies = (ties: readonly TieAttachment[], resolver: CodexEntry
 /** How a pair stands now, with the passage that showed it. */
 export interface CurrentTie {
   tie: string;
+  /** Which side they are on now: the pair's latest stated stance. A tag that states none leaves it as it was. */
+  stance?: TieStance;
   /** The two, as the latest tag named them, in the tag's order. */
   names: [string, string];
   /** Their Codex entries, once resolved, in the same order. */
@@ -141,10 +150,12 @@ export function deriveTies(
       .sort((left, right) => paragraphIndex(left.anchor.blockId) - paragraphIndex(right.anchor.blockId) || left.anchor.startOffset - right.anchor.startOffset);
     for (const record of ordered) {
       const { subject, other, tie } = record.payload;
+      const stance = record.payload.stance ?? now.get(tieKey(record.payload))?.stance;
       // Set again at the end, so the pairs stay in the order the story last showed each.
       now.delete(tieKey(record.payload));
       now.set(tieKey(record.payload), {
         tie,
+        ...(stance ? { stance } : {}),
         names: [nameOf(subject), nameOf(other)],
         entryIds: [subject.entryId, other.entryId],
         passage: { chapterId: chapter.id, chapterNumber: chapter.chapterNumber, recordId: record.id, blockId: record.anchor.blockId, text: record.anchor.selectedText },
@@ -160,6 +171,7 @@ export interface EntryTie {
   with: string;
   withEntryId?: string;
   tie: string;
+  stance?: TieStance;
   passage: HoldingPassage;
 }
 
@@ -172,10 +184,13 @@ export function tiesOfEntry(ties: ReadonlyMap<string, CurrentTie>, entry: Pick<C
     const side = isEntry(0, tie) ? 0 : isEntry(1, tie) ? 1 : undefined;
     if (side === undefined) continue;
     const otherSide = side === 0 ? 1 : 0;
-    found.push({ with: tie.names[otherSide], ...(tie.entryIds[otherSide] ? { withEntryId: tie.entryIds[otherSide] } : {}), tie: tie.tie, passage: tie.passage });
+    found.push({ with: tie.names[otherSide], ...(tie.entryIds[otherSide] ? { withEntryId: tie.entryIds[otherSide] } : {}), tie: tie.tie, ...(tie.stance ? { stance: tie.stance } : {}), passage: tie.passage });
   }
   return found.sort((left, right) => left.passage.chapterNumber - right.passage.chapterNumber);
 }
 
-/** An entry's ties as one line: "Ning Hao (sworn enemies); Little Frost (bonded companion)". */
-export const tiesLine = (ties: readonly EntryTie[]) => ties.map(tie => `${tie.with} (${tie.tie})`).join('; ');
+/** How one tie reads: its stance, then its words ("hostile, sworn enemies"), or the words alone. */
+export const tieWords = (tie: { tie: string; stance?: TieStance }) => (tie.stance && tie.stance !== tie.tie ? `${tie.stance}, ${tie.tie}` : tie.tie);
+
+/** An entry's ties as one line: "Ning Hao (hostile, sworn enemies); Little Frost (ally, bonded companion)". */
+export const tiesLine = (ties: readonly EntryTie[]) => ties.map(tie => `${tie.with} (${tieWords(tie)})`).join('; ');

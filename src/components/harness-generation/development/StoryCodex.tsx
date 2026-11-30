@@ -5,6 +5,7 @@ import { CodexCardButton, CodexManifestControl, CodexProfileHeader, type CodexCa
 import { useCodexManifest } from './useCodexManifest';
 import { AT_THE_START, codexPictureCard, holderLine, isArchived, metLine, worldFact } from '../shared/codexCardLines';
 import { CODEX_VERB_LABELS } from '../shared/storyKnowledge';
+import { tieWords } from '../shared/ties';
 import { CHARACTER_LOOK_TRAITS, PLACE_LOOK_TRAITS, THING_LOOK_TRAITS, type LookTrait } from '../../../narrative/appearances';
 import type { HeldThing, HoldingEvent, KnownAbility } from '../shared/holdings';
 import type { CodexAppearance, CodexCharacter, CodexCheck, CodexFaction, CodexItem, CodexMinor, CodexPassage, CodexPictureCard, CodexPictures, CodexPlace, CodexPromotedCard, CodexWorldCard, CodexWorldFact, StoryCodexRecord } from '../shared/storyCodex';
@@ -360,7 +361,7 @@ function CharacterProfile({ character, art, onBack, onReadPassage, onFillCard }:
         <PassageChip passage={character.place.passage} label={`At ${character.place.text} · Ch. ${character.place.passage.chapterNumber}`} onReadPassage={onReadPassage} />
       </span>}
       {character.ties && <span data-testid="codex-ties" className="contents">{character.ties.map((tie, index) =>
-        <PassageChip key={`${index}:${tie.with}`} passage={tie.passage} label={`${tie.with}: ${tie.text} · Ch. ${tie.passage.chapterNumber}`} onReadPassage={onReadPassage} />)}</span>}
+        <PassageChip key={`${index}:${tie.with}`} passage={tie.passage} label={`${tie.with}: ${tieWords({ tie: tie.text, stance: tie.stance })} · Ch. ${tie.passage.chapterNumber}`} onReadPassage={onReadPassage} />)}</span>}
       {character.rank && <span data-testid="codex-rank" className="contents">{character.rank.events.map(event =>
         <PassageChip key={event.passage.recordId} passage={eventPassage(event)} label={`Rank · Ch. ${event.passage.chapterNumber}`} onReadPassage={onReadPassage} />)}</span>}
     </div>

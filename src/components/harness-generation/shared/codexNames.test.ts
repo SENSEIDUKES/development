@@ -11,13 +11,15 @@ const look = { summary: 'A heavy black-iron broadsword veined with red.', traits
 const codex: StoryCodexRecord = {
   characters: [
     character({ key: 'e-ye', name: 'Ye Chen', mainCharacter: true, rank: { text: 'Qi Condensation', events: [] } }),
-    character({ key: 'e-zuo', name: 'Elder Zuo', ties: [{ with: 'Ye Chen', text: 'sworn enemies', passage }], atChapterZero: [fact('role', 'elder'), fact('bio', 'An arrogant elder who enforces the purity laws.')] }),
-    character({ key: 'e-lan', name: 'Lan', atChapterZero: [fact('connectionToMC', 'allies since childhood')] }),
-    character({ key: 'e-wu', name: 'Old Wu' }),
+    // The story's latest stated stance outranks the one the card opened with.
+    character({ key: 'e-zuo', name: 'Elder Zuo', ties: [{ with: 'Ye Chen', text: 'sworn enemies', stance: 'hostile', passage }], atChapterZero: [fact('role', 'elder'), fact('stance', 'ally'), fact('bio', 'An arrogant elder who enforces the purity laws.')] }),
+    character({ key: 'e-lan', name: 'Lan', atChapterZero: [fact('stance', 'ally')] }),
+    // Words that sound like a side state none: nothing is guessed from them.
+    character({ key: 'e-wu', name: 'Old Wu', ties: [{ with: 'Ye Chen', text: 'bitter enemies', passage }], atChapterZero: [fact('connectionToMC', 'his oldest friend'), fact('stance', 'friendly enough')] }),
   ],
   items: [{ key: 'e-sword', name: 'Crimson Broadsword', count: 1, equipped: true, events: [], firstSeen: passage, holder: { key: 'e-ye', name: 'Ye Chen', mainCharacter: true }, appearance: { first: passage, look, changes: [] } }],
   places: [{ key: 'p-peak', name: 'Cloud Peak', aliases: ['the Peak'], firstSeen: passage, atChapterZero: [fact('appearance', 'A sacred terraced mountain.'), fact('within', 'The Eastern Reach')], here: [] }],
-  factions: [{ key: 'faction:cloud peak sect', name: 'Cloud Peak Sect', firstSeen: passage, atChapterZero: [fact('factionKind', 'sect')] }],
+  factions: [{ key: 'faction:cloud peak sect', name: 'Cloud Peak Sect', firstSeen: passage, atChapterZero: [fact('factionKind', 'sect'), fact('stance', 'Hostile'), fact('alignment', 'righteous')] }],
   abilities: [{ key: 'ability:cloud-step', name: 'Cloud Step', firstSeen: passage, atChapterZero: [] }],
   species: [{ key: 'species:frost-wolf', name: 'Frost Wolf', atChapterZero: [fact('habitat', 'The northern passes')] }],
   minor: [{ key: 'm-guard', name: 'Gate Guard', kind: 'character', introduced: passage, chapters: [1], promotable: false }],
@@ -49,15 +51,16 @@ describe('The names a chapter lights', () => {
     expect(cardOf('Frost Wolf').line).toBe('The northern passes');
   });
 
-  it('paints each name with its Color Code: a character by how they stand with the main character', () => {
-    expect(cardOf('Ye Chen').colorCode).toBe('mainCharacter');
-    // The story's latest tie outranks the role the world opened with.
-    expect(cardOf('Elder Zuo').colorCode).toBe('enemy');
-    expect(cardOf('Lan').colorCode).toBe('ally');
+  it('paints a character or a faction by the stance the record states, and never guesses one from words', () => {
+    expect(cardOf('Ye Chen')).toMatchObject({ colorCode: 'mainCharacter' });
+    expect(cardOf('Ye Chen').stance).toBeUndefined();
+    expect(cardOf('Elder Zuo')).toMatchObject({ stance: 'hostile', colorCode: 'enemy' });
+    expect(cardOf('Lan')).toMatchObject({ stance: 'ally', colorCode: 'ally' });
+    expect(cardOf('Old Wu').stance).toBeUndefined();
     expect(cardOf('Old Wu').colorCode).toBe('unknown');
+    expect(cardOf('Cloud Peak Sect')).toMatchObject({ stance: 'hostile', colorCode: 'enemy' });
     expect(cardOf('Crimson Broadsword').colorCode).toBe('itemBasic');
     expect(cardOf('Cloud Peak').colorCode).toBe('specialLocation');
-    expect(cardOf('Cloud Peak Sect').colorCode).toBe('unknown');
     expect(cardOf('Cloud Step').colorCode).toBe('mentor');
     expect(cardOf('Frost Wolf').colorCode).toBe('nonHuman');
   });

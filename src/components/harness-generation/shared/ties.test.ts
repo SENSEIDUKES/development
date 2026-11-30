@@ -83,6 +83,36 @@ describe('reading tie tags', () => {
   });
 });
 
+describe('the stance on a tie', () => {
+  it('reads the standard word beside the tie\'s own words, in any case', () => {
+    expect(readTieTag(tag('[[tie: Lin Qingshan | Ning Hao | hostile | sworn enemies]] Lin spat.')))
+      .toEqual({ ok: true, tie: { subject: { name: 'Lin Qingshan' }, other: { name: 'Ning Hao' }, tie: 'sworn enemies', stance: 'hostile' } });
+    expect(readTieTag(tag('[[tie: MC | Elder Qin | Ally | master and disciple]] He knelt.'))).toMatchObject({ ok: true, tie: { tie: 'master and disciple', stance: 'ally' } });
+    // The stance alone is a whole tie.
+    expect(readTieTag(tag('[[tie: MC | Elder Qin | neutral]] He nodded.'))).toMatchObject({ ok: true, tie: { tie: 'neutral', stance: 'neutral' } });
+  });
+
+  it('keeps a tie whose word is not a standard stance, with no stance, and never guesses one from its words', () => {
+    expect(readTieTag(tag('[[tie: Lin | Ning Hao | enemy | sworn enemies]] Lin spat.'))).toEqual({ ok: true, tie: { subject: { name: 'Lin' }, other: { name: 'Ning Hao' }, tie: 'enemy; sworn enemies' } });
+    expect(readTieTag(tag('[[tie: Lin | Ning Hao | sworn enemies]] Lin spat.'))).toEqual({ ok: true, tie: { subject: { name: 'Lin' }, other: { name: 'Ning Hao' }, tie: 'sworn enemies' } });
+  });
+
+  it('stands until a later tie states another: a tie with no stance leaves it as it was', () => {
+    const lin = { name: 'Lin', entryId: 'e-lin' };
+    const ning = { name: 'Ning Hao', entryId: 'e-ning' };
+    const entries = [entry({ id: 'e-lin', name: 'Lin', kind: 'character' }), entry({ id: 'e-ning', name: 'Ning Hao', kind: 'character' })];
+    const stated = (chapter: number, tie: string, stance?: 'ally' | 'hostile') => {
+      const record = tieTag(`c${chapter}-p1`, `Chapter ${chapter}.`, lin, ning, tie);
+      return { id: `c${chapter}`, chapterNumber: chapter, ties: [{ ...record, payload: { ...record.payload, ...(stance ? { stance } : {}) } }] };
+    };
+    const standing = (chapters: Parameters<typeof deriveTies>[0]) => tiesOfEntry(deriveTies(chapters, entries), entries[0]).map(tie => [tie.tie, tie.stance]);
+    expect(standing([stated(1, 'shared a cup', 'ally')])).toEqual([['shared a cup', 'ally']]);
+    expect(standing([stated(1, 'shared a cup', 'ally'), stated(2, 'cold words')])).toEqual([['cold words', 'ally']]);
+    expect(standing([stated(1, 'shared a cup', 'ally'), stated(2, 'cold words'), stated(3, 'sworn enemies', 'hostile')])).toEqual([['sworn enemies', 'hostile']]);
+    expect(standing([stated(1, 'cold words')])).toEqual([['cold words', undefined]]);
+  });
+});
+
 describe('resolving a tie when its chapter commits', () => {
   it('names a character first, and a thing the story already has second, never a place or the same one twice', () => {
     const entries = [
@@ -257,7 +287,8 @@ describe('ties in the chapter flow', () => {
     expect(secondRequest.subjects.find(subject => subject.name === 'Ye Chen')).toMatchObject({ ties: [{ with: 'Elder Qin', tie: 'master and disciple' }] });
     const prompt = buildHarnessTagPrompt(secondRequest);
     expect(prompt.userPrompt).toContain('- Ye Chen (the main character) — ties: Elder Qin (master and disciple)');
-    expect(prompt.systemInstruction).toContain('[[tie: Name | Other | how they stand now]]');
+    expect(prompt.systemInstruction).toContain('[[tie: Name | Other | stance | how they stand now]]');
+    expect(prompt.systemInstruction).toContain('exactly one of these words, for which side the two are on with each other now: ally, hostile, neutral, unknown');
     // The Codex card says how they stand now, with the sentence that showed it, for both of them.
     const codex = deriveStoryCodex({ entries: state.codexEntries, chapters: state.chapters });
     expect(codex.characters.find(character => character.name === 'Ye Chen')?.ties).toEqual([{ with: 'Elder Qin', text: 'sworn enemies', passage: { chapterNumber: 2, blockId: 'c2-p1', text: TWO } }]);

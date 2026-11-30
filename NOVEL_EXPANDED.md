@@ -618,10 +618,14 @@ entries run to 2026-11-11.
     Engine's own mark, the one Create mode draws tags with, in the name's
     Color Code. Reader Settings has a **Highlights** tab: Codex names on or
     off, and the style (Highlight, Underline or Dotted), kept on the device.
-    The colors are the Color Codes as they stand today, so most places,
-    factions and people with no tie to the main character are gray until the
-    owner refines them. The Workshop's Reader has no picture maker, so its
-    cards show no Manifest; the app's do.
+    A character's or a faction's color is read from its **Stance**, never
+    guessed from words: the first standard tag word (SENSEI, 2026-11-30), one
+    of ally, hostile, neutral or unknown, the same in every story. Each card
+    opens with one toward the main character, filled by the Blueprint, and a
+    tie tag states each change. A story made before Stance has none, so its
+    people and factions are gray. Items and places still read their own
+    descriptions until their standard words exist. The Workshop's Reader has
+    no picture maker, so its cards show no Manifest; the app's do.
   - **Right-to-left reading (2026-10-13):** Arabic, Hebrew, Persian and Urdu
     are SEN languages, so a story can be written in them, and the Reader reads
     such a story right to left. The direction comes from the story's language,
@@ -1054,11 +1058,11 @@ When a session asks "what now?", start here:
 
 1. **Owner:** run the next real-model test (Stage E0) on a new story and export
    it. Everything after it depends on knowing the strict tags hold.
-2. **Owner:** refine the Color Codes. Manifesting while reading
-   ([its direction](#how-we-build)) is built (2026-11-30): names the record
-   has met glow in the chapter and open their Codex card with Manifest. The
-   glowing names use the Color Codes as they stand, and repaint when the
-   owner changes them.
+2. **Owner and agent:** the rest of the standard tag words, one short list at
+   a time. Stance is built (2026-11-30) and colors the glowing names; Bond,
+   Membership, Condition and the ranks of items and places are not decided.
+   Arc goals and the Destined Ending are to read the same words
+   ([arc goals on cards](./docs/plans/arc-goals-on-cards.md)).
 3. **Owner:** test the information tags with a real model and export the
    story: **first appearance** (built 2026-10-14; its first test on Test Story -
    Blade is done and its fixes are in), **Status** (built 2026-10-31) and

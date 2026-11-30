@@ -191,6 +191,8 @@ export interface StorySeedCharacter {
   knows?: string;
   status?: string;
   goals?: string;
+  /** Which side they are on toward the main character: ally, hostile, neutral or unknown. */
+  stance?: string;
   connectionToMC?: string;
   ties?: string;
   belongsTo?: string;
@@ -210,6 +212,8 @@ export interface StorySeedFaction {
   standing?: string;
   alignment?: string;
   ties?: string;
+  /** Which side it is on toward the main character: ally, hostile, neutral or unknown. */
+  stance?: string;
   connectionToMC?: string;
   description?: string;
 }
@@ -479,7 +483,7 @@ const MAIN_CHARACTER_ONLY_FIELDS = [
   'personality', 'startingIdentity', 'mainFlaw', 'secretAdvantage', 'startingWeakness', 'moralAlignment',
 ] as const;
 const MAIN_CHARACTER_FIELDS = [
-  ...cardFields('character').filter(field => field !== 'role' && field !== 'connectionToMC'),
+  ...cardFields('character').filter(field => field !== 'role' && field !== 'stance' && field !== 'connectionToMC'),
   ...MAIN_CHARACTER_ONLY_FIELDS,
 ];
 const ABILITY_FIELDS = ['startingPowerConcept', 'uniquePath'] as const;

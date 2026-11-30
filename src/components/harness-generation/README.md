@@ -398,8 +398,17 @@ From SENSEI, step one toward themed Reader Chambers: every color the Reader pain
   Underline or Dotted). `ManifestControl` moved to `codexCardParts.tsx` as
   `CodexManifestControl`, and the card-at-a-glance helpers to
   `shared/codexCardLines.ts`, so the Codex and the card over the chapter read
-  a card the same way. The Color Code resolver now reads a tie said of two
-  people ("sworn enemies", "wary allies").
+  a card the same way.
+- **2026-11-30 (Stance, the first standard tag word):** SENSEI: "the tags are
+  supposed to do the work for us... there should really never be guessing."
+  `TIE_STANCES` (`narrative/ties.ts`) is ally, hostile, neutral, unknown, the
+  same in every story. A tie tag carries it before its own words
+  (`[[tie: Name | Other | hostile | sworn enemies]]`), and character and
+  faction cards open with it in a `stance` slot the Blueprint fills. A pair's
+  stance is its latest stated one; a tie with no standard word is kept and
+  changes no stance, so nothing is retried or guessed. `codexNames.ts` colors
+  characters and factions from it alone. No new tagger section: Ties gained
+  one line.
 - **2026-11-16 (Origin, opening cast and length guidance):** SENSEI's wording
   review reduces Origin to the Eastern fantasy category, leaving the chosen
   style, premise, genre and tags to shape the world. World Builder establishes

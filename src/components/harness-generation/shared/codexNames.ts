@@ -1,10 +1,6 @@
-import {
-  resolveArtifactColorCode,
-  resolveCharacterRelationshipColorCode,
-  resolveFactionAlignmentColorCode,
-  resolveLocationColorCode,
-  type ColorCodeId,
-} from '../../../narrative/colorCodes';
+import { resolveArtifactColorCode, resolveLocationColorCode, type ColorCodeId } from '../../../narrative/colorCodes';
+import { readTieStance, type TieStance } from '../../../narrative/ties';
+import { STANCE_SLOT } from '../../../narrative/worldRecord';
 import { UNSPACED_SCRIPT, createCodexHighlighter, splitByCodexTerms, type CodexHighlighter, type CodexTerm } from '../../../narrative/codexHighlighting';
 import type { CodexEntry } from '../../../narrative/holdings';
 import { normalizeIdentityLabel } from './canonicalProjection';
@@ -33,6 +29,8 @@ export interface CodexNameCard {
   /** Every name the prose may write it by: its own first, then its other names. */
   names: string[];
   mainCharacter?: true;
+  /** A character's or a faction's stance toward the main character, as the record states it. Absent when it states none. */
+  stance?: TieStance;
   /** The one line under its name, as the Codex's own card reads. */
   line: string;
   /** What the record says about it, in a sentence or two. */
@@ -58,6 +56,14 @@ export interface CodexNameMention {
   text: string;
   card: CodexNameCard;
 }
+
+/**
+ * The Color Code each stance wears. The record states the stance (a tie tag's
+ * standard word, or the card's own when the story opened), so a name's color
+ * is read, never guessed from prose: no stated stance is unknown.
+ */
+const STANCE_COLOR_CODES: Record<TieStance, ColorCodeId> = { ally: 'ally', hostile: 'enemy', neutral: 'unknown', unknown: 'unknown' };
+const stanceColor = (stance: TieStance | undefined): ColorCodeId => (stance ? STANCE_COLOR_CODES[stance] : 'unknown');
 
 /** A name shorter than this is too easily an ordinary word; a script written without spaces names people in two characters. */
 const longEnough = (name: string) => name.length >= 3 || (name.length >= 2 && UNSPACED_SCRIPT.test(name));
@@ -87,16 +93,16 @@ export function codexNameCards(codex: StoryCodexRecord, entries: readonly Pick<C
 
   const cards: CodexNameCard[] = [
     ...codex.characters.map((character): CodexNameCard => {
-      // How they stand with the main character: the story's latest tie, else what the world opened with.
-      const tie = mainLabel ? character.ties?.find(entry => normalizeIdentityLabel(entry.with) === mainLabel)?.text : undefined;
-      const role = worldFact(character.atChapterZero, 'role');
-      const standing = [tie ?? worldFact(character.atChapterZero, 'connectionToMC'), role].filter(Boolean).join('; ');
+      // Their stance toward the main character: the story's latest stated one, else the one their card opened with.
+      const tied = mainLabel ? character.ties?.find(entry => normalizeIdentityLabel(entry.with) === mainLabel)?.stance : undefined;
+      const stance = character.mainCharacter ? undefined : tied ?? readTieStance(worldFact(character.atChapterZero, STANCE_SLOT));
       return {
         key: character.key, category: 'characters', name: character.name, names: namesOf(character.name, aliasesOf(character.key)),
         ...(character.mainCharacter ? { mainCharacter: true as const } : {}),
-        line: character.rank?.text ?? role ?? metLine(character),
+        ...(stance ? { stance } : {}),
+        line: character.rank?.text ?? worldFact(character.atChapterZero, 'role') ?? metLine(character),
         description: worldFact(character.atChapterZero, 'bio') ?? lookLine(character.appearance, character.atChapterZero),
-        colorCode: character.mainCharacter ? 'mainCharacter' : resolveCharacterRelationshipColorCode({ name: character.name, relationshipToMC: standing, role }),
+        colorCode: character.mainCharacter ? 'mainCharacter' : stanceColor(stance),
         picture: { card: codexPictureCard({ key: character.key, subject: 'character', name: character.name, appearance: character.appearance, atChapterZero: character.atChapterZero }) },
       };
     }),
@@ -116,12 +122,17 @@ export function codexNameCards(codex: StoryCodexRecord, entries: readonly Pick<C
         colorCode: resolveLocationColorCode({ description: [description, worldFact(place.atChapterZero, 'condition')].filter(Boolean).join(' ') }),
       };
     }),
-    ...codex.factions.map((faction): CodexNameCard => ({
-      key: faction.key, category: 'factions', name: faction.name, names: namesOf(faction.name, aliasesOf(faction.key, faction.aliases)),
-      line: worldFact(faction.atChapterZero, 'factionKind') ?? metLine(faction),
-      description: worldFact(faction.atChapterZero, 'description') ?? worldFact(faction.atChapterZero, 'appearance'),
-      colorCode: resolveFactionAlignmentColorCode(worldFact(faction.atChapterZero, 'alignment')),
-    })),
+    ...codex.factions.map((faction): CodexNameCard => {
+      // A faction's stance is its card's own for now: a tie tag names two beings, not a body of them.
+      const stance = readTieStance(worldFact(faction.atChapterZero, STANCE_SLOT));
+      return {
+        key: faction.key, category: 'factions', name: faction.name, names: namesOf(faction.name, aliasesOf(faction.key, faction.aliases)),
+        ...(stance ? { stance } : {}),
+        line: worldFact(faction.atChapterZero, 'factionKind') ?? metLine(faction),
+        description: worldFact(faction.atChapterZero, 'description') ?? worldFact(faction.atChapterZero, 'appearance'),
+        colorCode: stanceColor(stance),
+      };
+    }),
     // An ability is something attained; a species wears the accent kept for species.
     ...codex.abilities.map((ability): CodexNameCard => ({
       key: ability.key, category: 'abilities', name: ability.name, names: namesOf(ability.name, aliasesOf(ability.key, ability.aliases)),

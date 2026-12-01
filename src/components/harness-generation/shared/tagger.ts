@@ -12,7 +12,7 @@ import { soundtrackVocabulary } from '../../../audio/soundtrackVocabulary';
 import { SOUNDTRACK_TAG_WORDS, SOUND_TAG_WORDS, readMarks } from '../../../narrative/marks';
 import { conditionLabel, type CharacterConditions } from './conditions';
 import { placeOfEntry, type CurrentPlace } from './places';
-import { TAG_SUBJECT_TIES, tiesOfEntry, type CurrentTie } from './ties';
+import { TAG_SUBJECT_TIES, tieWords, tiesOfEntry, type CurrentTie } from './ties';
 import { findSpokenLines } from '../../../narrative/speech';
 import { splitSentences } from '../../highlight-engine/shared/manuscript';
 import { normalizeIdentityLabel } from './canonicalProjection';
@@ -94,7 +94,7 @@ export function tagSubjectsOfStory({ entries, world, conditions, places, ties }:
     const tracked = entry.kind === 'character' && !isMinorEntry(entry, world);
     const carried = tracked ? conditionsOf(entry.id, entry.cardKey) : [];
     const place = tracked && places ? placeOfEntry(places, entry)?.place : undefined;
-    const tied = tracked && ties ? tiesOfEntry(ties, entry).slice(-TAG_SUBJECT_TIES).map(tie => ({ with: tie.with, tie: tie.tie })) : [];
+    const tied = tracked && ties ? tiesOfEntry(ties, entry).slice(-TAG_SUBJECT_TIES).map(tie => ({ with: tie.with, tie: tieWords(tie) })) : [];
     const who = whoOf(cardOf(entry.cardKey));
     add({
       name: entry.name,

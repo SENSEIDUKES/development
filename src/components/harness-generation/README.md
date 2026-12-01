@@ -53,9 +53,21 @@ the bottom bar (`ReaderBottomBar.tsx`: Listen, Codex, the chapter picker between
 its arrows, and the shared Fate/Create chooser), Reader Settings and the Fate,
 Holdings and arc pages. The chapter on screen is its body (`readerChapterBody.ts`),
 prose by default (`ProseChapterBody.tsx`: the read-only Highlight Engine with
-the Sound Cues, in the reader's text settings). It owns no second persistence
-path; the reading place is host Reader state and the text settings are a device
-preference.
+the Sound Cues and the Codex names lit, in the reader's text settings). It owns
+no second persistence path; the reading place is host Reader state and the text
+and highlight settings are device preferences.
+
+**Codex names in the chapter.** `shared/codexNames.ts` reads the Codex record
+as it stood at the chapter on screen (`storyCodexOf` with `reachedOnly`) into
+the names the prose writes each card by, with the card's one line, its Color
+Code and what its picture is made from. The body lights each name as a
+Highlight Engine overlay mark (`codexNameMark`: a fill, or an underline solid
+or dotted, from Reader Settings → Highlights) and wraps its words in a
+focusable span, so the passage's text and every offset into it are unchanged.
+A tap, Enter or Space opens `ReaderNameCard.tsx`: the Codex's own
+`CodexProfileHeader` and `CodexManifestControl` beside the name, between the
+Reader's bars. Manifest there and in the Codex share `useCodexManifest` and
+the host's one picture maker, so a card has one picture wherever it is opened.
 `shared/senAdapter.ts` still derives the SEN story the controller's reader-edit
 path uses, though the Reader no longer edits. SEN stays provider-neutral.
 
@@ -377,6 +389,26 @@ From SENSEI, step one toward themed Reader Chambers: every color the Reader pain
 
 ## History
 
+- **2026-11-30 (manifesting while reading):** SENSEI: "bring back highlighted
+  codex entries in the prose, as well as the image manifestation that comes
+  with it", built on what this repository already has, not the old Library's
+  version. Names the Codex holds glow in the chapter as Highlight Engine marks
+  in their Color Codes, and open their Codex card over the text with Manifest.
+  Reader Settings gained a Highlights tab (Codex names on or off; Highlight,
+  Underline or Dotted). `ManifestControl` moved to `codexCardParts.tsx` as
+  `CodexManifestControl`, and the card-at-a-glance helpers to
+  `shared/codexCardLines.ts`, so the Codex and the card over the chapter read
+  a card the same way.
+- **2026-11-30 (Stance, the first standard tag word):** SENSEI: "the tags are
+  supposed to do the work for us... there should really never be guessing."
+  `TIE_STANCES` (`narrative/ties.ts`) is ally, hostile, neutral, unknown, the
+  same in every story. A tie tag carries it before its own words
+  (`[[tie: Name | Other | hostile | sworn enemies]]`), and character and
+  faction cards open with it in a `stance` slot the Blueprint fills. A pair's
+  stance is its latest stated one; a tie with no standard word is kept and
+  changes no stance, so nothing is retried or guessed. `codexNames.ts` colors
+  characters and factions from it alone. No new tagger section: Ties gained
+  one line.
 - **2026-11-16 (Origin, opening cast and length guidance):** SENSEI's wording
   review reduces Origin to the Eastern fantasy category, leaving the chosen
   style, premise, genre and tags to shape the world. World Builder establishes

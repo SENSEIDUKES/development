@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import { Flag, MapPin, PawPrint, Scale, Sparkles, Sword, User } from 'lucide-react';
+import { Flag, LoaderCircle, MapPin, PawPrint, Scale, Sparkles, Sword, User, WandSparkles } from 'lucide-react';
 import './reader-colors.css';
 
 /**
@@ -81,4 +81,36 @@ export function CodexProfileHeader({ category, name, line, badges, picture, maki
       <p className="mt-1 text-sm text-(--reader-light)/65">{line}</p>
     </div>
   </header>;
+}
+
+/** A card's picture, and how to make it, from the host's pictures. */
+export interface CodexCardManifest {
+  picture?: string;
+  making: boolean;
+  problem?: string;
+  /** Absent until the record has written down a look to make the picture from. */
+  onManifest?: () => void;
+  /** The host's Energy price beside Manifest. */
+  cost?: ReactNode;
+}
+
+/**
+ * Manifest: makes the card's picture from the look the record wrote down, so
+ * the reader can see how well the story's words bring it to life. A card the
+ * record has no look for waits for one. The same control wherever a card is
+ * opened: in the Codex, and over the chapter from a glowing name.
+ */
+export function CodexManifestControl({ art, name }: { art: CodexCardManifest; name: string }) {
+  if (!art.onManifest) return <p className="text-center text-xs text-(--reader-text-faint)" data-testid="codex-manifest-waits">
+    Manifest waits until the story writes down how {name} looks.
+  </p>;
+  return <div className="flex flex-col items-center gap-2" data-testid="codex-manifest">
+    <button type="button" onClick={art.onManifest} disabled={art.making}
+      className="inline-flex min-h-11 items-center gap-2 rounded-full border border-(--reader-light)/20 bg-(--reader-light)/[0.06] px-5 text-sm font-medium text-(--reader-light) hover:border-(--reader-light)/40 disabled:opacity-60">
+      {art.making ? <LoaderCircle size={16} aria-hidden className="motion-safe:animate-spin" /> : <WandSparkles size={16} aria-hidden />}
+      {art.making ? 'Manifesting…' : art.picture ? 'Manifest again' : 'Manifest'}
+      {!art.making && art.cost}
+    </button>
+    {art.problem && <p role="alert" className="max-w-sm text-center text-xs text-(--reader-warning-soft)">{art.problem}</p>}
+  </div>;
 }

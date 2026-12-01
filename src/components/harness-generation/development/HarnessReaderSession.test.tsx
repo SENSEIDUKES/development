@@ -633,7 +633,7 @@ describe('Read Aloud in the HARNESS Reader', { timeout: 20_000 }, () => {
     await click(byLabel('Reader Settings'), 'Reader Settings');
     const dialog = container.ownerDocument.querySelector<HTMLElement>('[role="dialog"]')!;
     expect(dialog.querySelector('h2')!.textContent).toBe('Reader Settings');
-    expect([...dialog.querySelectorAll('[role="tab"]')].map(tab => tab.textContent)).toEqual(['Text', 'Narration']);
+    expect([...dialog.querySelectorAll('[role="tab"]')].map(tab => tab.textContent)).toEqual(['Text', 'Highlights', 'Narration']);
     expect(dialog.querySelector('[data-testid="reader-settings-text"]')).not.toBeNull();
     expect(dialog.querySelector('[data-testid="reader-settings-narration"]')).toBeNull();
     expect(dialog.querySelector('[data-testid="reader-text-sample"]')).toBeNull();
@@ -986,7 +986,7 @@ describe('The soundtrack in the HARNESS Reader', { timeout: 20_000 }, () => {
     const audio = await audioPanel();
     const dialog = container.ownerDocument.querySelector<HTMLElement>('[role="dialog"]')!;
     expect(dialog.getAttribute('aria-label') ?? dialog.querySelector('h2')!.textContent).toBe('Reader Settings');
-    expect([...dialog.querySelectorAll('[role="tab"]')].map(tab => tab.textContent)).toEqual(['Text', 'Audio', 'Narration']);
+    expect([...dialog.querySelectorAll('[role="tab"]')].map(tab => tab.textContent)).toEqual(['Text', 'Highlights', 'Audio', 'Narration']);
     // The layers this chapter uses: the music, the atmosphere and Sound Cues, never Voice yet.
     expect(audio.textContent).toContain('Soundscapes');
     expect(audio.textContent).toContain('Atmosphere');
@@ -1021,7 +1021,7 @@ describe('The soundtrack in the HARNESS Reader', { timeout: 20_000 }, () => {
       // Settings holds Text, then Audio, then Narration.
       await click(byLabel('Reader Settings'), 'Reader Settings');
       await audioPanel();
-      expect([...container.ownerDocument.querySelectorAll('[role="dialog"] [role="tab"]')].map(tab => tab.textContent)).toEqual(['Text', 'Audio', 'Narration']);
+      expect([...container.ownerDocument.querySelectorAll('[role="dialog"] [role="tab"]')].map(tab => tab.textContent)).toEqual(['Text', 'Highlights', 'Audio', 'Narration']);
       await click(byLabel('Close Reader Settings'), 'Close Reader Settings');
 
       await click(button => button.textContent?.trim() === 'Listen', 'Listen');

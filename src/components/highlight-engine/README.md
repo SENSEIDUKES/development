@@ -337,6 +337,8 @@ browser evidence out of the consuming surface. No integration was performed.
 
 ## Workshop history
 
+- **2026-11-30:** The Reader now draws its Codex names with overlay marks (a fill, or an underline solid or dotted), so the styles Create mode introduced are on in the regular Reader. The Overlay Layer draws nothing, instead of failing, in a document that has no layout to measure.
+
 - **2026-11-08:** Sound Cues fit 1–12 whole words (SENSEI: the 8-word cap was blocking cues the writer tagged), for a cue placed by hand and one the writer tags alike.
 
 - **2026-11-04:** Overlay marks gained a `style`: `fill` (the tint, unchanged) or `underline`, a colored line under the words. Create mode draws Media as highlights and Story info as underlines (SENSEI: each group gets its own style; the three planned styles are full highlight, colored words and colored underline). The Reader does not show tags yet, so the styles live in Create mode for now. Underlines gained a `line`, `solid` or `dotted` (SENSEI: three parent styles, with customization inside each; dotted first, for Status).

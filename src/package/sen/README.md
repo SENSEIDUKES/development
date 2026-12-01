@@ -18,6 +18,17 @@ deduplication and 500 ms between starts. `./inline-audio` exports the existing
 `soundCueVolume` rule. Requires `@seihouse/audio-player` **^5.2.0** for
 `ReaderMixer.stopCues()`; the tested source build is in `vendor/` until release.
 
+**Unreleased (2026-11-30, Codex names in the chapter):** `./harness-generation`
+lights the names the Codex holds in `ProseChapterBody` and opens their card over
+the chapter (`ReaderChapterBodyProps.codexNames`, `ReaderCodexNames`). It exports
+`codexNameCards`, `codexNameHighlighter`, `codexNameMentions` and their types for a
+host's own chapter body, and `CodexManifestControl` with `CodexCardManifest`.
+`./reader-runtime` adds the reader's highlight settings
+(`ReaderHighlightSettings`, `READER_NAME_HIGHLIGHT_STYLES`,
+`readReaderHighlightSettings`, `writeReaderHighlightSettings`), kept under
+`highlight-settings` in the host's `ReaderPreferenceStorage`. A host that passes
+`codexPictures` gets Manifest on the card with no further work.
+
 **Unreleased (2026-10-30, Sparks ownership):** `./story-seed` now exports
 `SparksButton`, `Sparks`, `SparkHost`, `StorySparkUsage`, `StorySparkStatus`
 and the shared genre picker. Import Sparks from SEN instead of Library's shell.

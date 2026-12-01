@@ -20,6 +20,11 @@ export interface WriterInstructionsChange {
  */
 export const WRITER_INSTRUCTIONS_HISTORY: readonly WriterInstructionsChange[] = [
   {
+    date: '2026-11-30',
+    summary: 'Stance, the first standard tag word (SENSEI: "the tags are supposed to do the work for us... there should really never be guessing", and the word must be the same whether the story is a school drama or a cultivation fantasy). A tie tag now carries one of four fixed words for which side the two are on (ally, hostile, neutral, unknown) before its own few words, and every character and faction card opens with the same word toward the main character, filled by the Blueprint. Code reads that word for a name\'s color in the chapter, and later for arc goals; a tie whose word is not one of the four is kept with no stance, so nothing is guessed and nothing is retried.',
+    changed: { 'blueprint-rules': '00b8db7af9dba7', ties: '1838ffa59ddb79' },
+  },
+  {
     date: '2026-11-19',
     summary: 'SENSEI found almost every arc planned as three long goals (10, 10, 10 or 8, 8, 14), so a goal like "Su Ming and Ling Chao make a connection", reached in Chapter 1, sat in front of the writer for seven more chapters. Arc 1.4.0 plans 4 to 10 goals, each at most 8 chapters, and asks for each goal as an event a chapter can show happening, never a state the story sits in; a step that needs more is two goals. The numbers are arithmetic: 30 chapters at most 8 a goal needs 4 goals, and at 3 a goal 10 fit (`ARC_GOAL_CHAPTERS`, `ARC_GOAL_COUNT`). The planner for each later arc gets the same rule, and code refuses a plan that breaks it.',
     changed: { 'arc-skill': '0a2620c254bc84' },

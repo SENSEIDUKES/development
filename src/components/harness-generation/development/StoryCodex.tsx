@@ -1,8 +1,11 @@
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Activity, Archive, ArrowUpCircle, Backpack, ChevronLeft, Eye, Flag, Footprints, Hand, LoaderCircle, Lock, MapPin, Package, PawPrint, PenLine, Scale, ScrollText, Sparkles, Sword, TriangleAlert, Users, WandSparkles } from 'lucide-react';
+import { Activity, Archive, ArrowUpCircle, Backpack, ChevronLeft, Eye, Flag, Footprints, Hand, LoaderCircle, Lock, MapPin, Package, PawPrint, PenLine, Scale, ScrollText, Sparkles, Sword, TriangleAlert, Users } from 'lucide-react';
 import './story-codex.css';
-import { CodexCardButton, CodexProfileHeader, type CodexCardCategory } from './codexCardParts';
+import { CodexCardButton, CodexManifestControl, CodexProfileHeader, type CodexCardCategory, type CodexCardManifest } from './codexCardParts';
+import { useCodexManifest } from './useCodexManifest';
+import { AT_THE_START, codexPictureCard, holderLine, isArchived, metLine, worldFact } from '../shared/codexCardLines';
 import { CODEX_VERB_LABELS } from '../shared/storyKnowledge';
+import { tieWords } from '../shared/ties';
 import { CHARACTER_LOOK_TRAITS, PLACE_LOOK_TRAITS, THING_LOOK_TRAITS, type LookTrait } from '../../../narrative/appearances';
 import type { HeldThing, HoldingEvent, KnownAbility } from '../shared/holdings';
 import type { CodexAppearance, CodexCharacter, CodexCheck, CodexFaction, CodexItem, CodexMinor, CodexPassage, CodexPictureCard, CodexPictures, CodexPlace, CodexPromotedCard, CodexWorldCard, CodexWorldFact, StoryCodexRecord } from '../shared/storyCodex';
@@ -26,17 +29,6 @@ type ReadPassage = (chapterNumber: number, blockId: string) => void;
 
 /** The card kinds, then Minor: the figures the story used that have no card. */
 type CodexTab = CodexCardCategory | 'minor';
-
-/** The world a story opened with: its facts came from the Story Seed and the World Blueprint, before any chapter. */
-const AT_THE_START = 'In the world from the start';
-
-/** The categories the Codex always offers, even empty: the ones it has always had. */
-const worldFact = (facts: readonly CodexWorldFact[] | undefined, slot: string): string | undefined =>
-  facts?.find(fact => fact.slot.id === slot)?.value;
-
-/** How a card's one line reads: where the story met it, or that the world opened with it. */
-const metLine = (card: { firstSeen?: CodexPassage }): string =>
-  card.firstSeen ? `Met in Chapter ${card.firstSeen.chapterNumber}` : AT_THE_START;
 
 /** The nearest box that scrolls, so a new view can start at its top without moving the chapter behind it. */
 function scrollBoxOf(element: HTMLElement | null): HTMLElement | undefined {
@@ -347,41 +339,13 @@ function Profile({ category, name, line, badges, backLabel, onBack, art, childre
       <ChevronLeft size={18} aria-hidden /> {backLabel}
     </button>
     <CodexProfileHeader category={category} name={name} line={line} badges={badges} picture={art?.picture} making={art?.making} nameId="codex-profile-name" />
-    {art && <ManifestControl art={art} name={name} />}
+    {art && <CodexManifestControl art={art} name={name} />}
     {children}
   </article>;
 }
 
 /** A profile's picture, and how to make it, from the host's pictures. */
-interface ProfileArt {
-  picture?: string;
-  making: boolean;
-  problem?: string;
-  /** Absent until the record has written down a look to make the picture from. */
-  onManifest?: () => void;
-  /** The host's Energy price beside Manifest. */
-  cost?: ReactNode;
-}
-
-/**
- * Manifest: makes the card's picture from the look the record wrote down, so
- * the reader can see how well the story's words bring it to life. A card the
- * record has no look for waits for one.
- */
-function ManifestControl({ art, name }: { art: ProfileArt; name: string }) {
-  if (!art.onManifest) return <p className="text-center text-xs text-(--reader-text-faint)" data-testid="codex-manifest-waits">
-    Manifest waits until the story writes down how {name} looks.
-  </p>;
-  return <div className="flex flex-col items-center gap-2" data-testid="codex-manifest">
-    <button type="button" onClick={art.onManifest} disabled={art.making}
-      className="inline-flex min-h-11 items-center gap-2 rounded-full border border-(--reader-light)/20 bg-(--reader-light)/[0.06] px-5 text-sm font-medium text-(--reader-light) hover:border-(--reader-light)/40 disabled:opacity-60">
-      {art.making ? <LoaderCircle size={16} aria-hidden className="motion-safe:animate-spin" /> : <WandSparkles size={16} aria-hidden />}
-      {art.making ? 'Manifesting…' : art.picture ? 'Manifest again' : 'Manifest'}
-      {!art.making && art.cost}
-    </button>
-    {art.problem && <p role="alert" className="max-w-sm text-center text-xs text-(--reader-warning-soft)">{art.problem}</p>}
-  </div>;
-}
+type ProfileArt = CodexCardManifest;
 
 function CharacterProfile({ character, art, onBack, onReadPassage, onFillCard }: { character: CodexCharacter; art?: ProfileArt; onBack: () => void; onReadPassage?: ReadPassage; onFillCard?: FillCard }) {
   const equipped = character.things.filter(thing => thing.equipped);
@@ -397,7 +361,7 @@ function CharacterProfile({ character, art, onBack, onReadPassage, onFillCard }:
         <PassageChip passage={character.place.passage} label={`At ${character.place.text} · Ch. ${character.place.passage.chapterNumber}`} onReadPassage={onReadPassage} />
       </span>}
       {character.ties && <span data-testid="codex-ties" className="contents">{character.ties.map((tie, index) =>
-        <PassageChip key={`${index}:${tie.with}`} passage={tie.passage} label={`${tie.with}: ${tie.text} · Ch. ${tie.passage.chapterNumber}`} onReadPassage={onReadPassage} />)}</span>}
+        <PassageChip key={`${index}:${tie.with}`} passage={tie.passage} label={`${tie.with}: ${tieWords({ tie: tie.text, stance: tie.stance })} · Ch. ${tie.passage.chapterNumber}`} onReadPassage={onReadPassage} />)}</span>}
       {character.rank && <span data-testid="codex-rank" className="contents">{character.rank.events.map(event =>
         <PassageChip key={event.passage.recordId} passage={eventPassage(event)} label={`Rank · Ch. ${event.passage.chapterNumber}`} onReadPassage={onReadPassage} />)}</span>}
     </div>
@@ -471,13 +435,6 @@ function PlaceProfile({ place, onBack, onReadPassage, onFillCard }: { place: Cod
     {!place.atChapterZero.length && !place.appearance && !place.promoted && <p className="text-sm text-(--reader-text-dim)">The world records nothing about it yet but its name.</p>}
   </Profile>;
 }
-
-/** A thing that changed hands and is no longer held: lost, used up, broken or given away. */
-const isArchived = (item: CodexItem) => !item.holder && item.events.length > 0;
-const holderLine = (item: CodexItem) => (item.holder
-  ? `${item.holder.name} · ${item.equipped ? 'in hand' : 'carried'}`
-  : item.events.length ? 'No longer held'
-    : worldFact(item.atChapterZero, 'holder') ?? worldFact(item.atChapterZero, 'location') ?? 'Held by no one');
 
 function ItemProfile({ item, art, onBack, onReadPassage, onFillCard }: { item: CodexItem; art?: ProfileArt; onBack: () => void; onReadPassage?: ReadPassage; onFillCard?: FillCard }) {
   return <Profile category="items" name={item.name} line={holderLine(item)} badges={isArchived(item) ? ['Archived'] : item.count > 1 ? [`×${item.count}`] : []} backLabel="All items" onBack={onBack} art={art}>
@@ -565,31 +522,14 @@ export function StoryCodex({ codex, storyTitle, pictures, manifestCost, onBack, 
   const [goTo, setGoTo] = useState<{ chapterNumber: number; blockId?: string }>();
   const root = useRef<HTMLElement>(null);
   // Pictures being made, and why one could not be, by card.
-  const [making, setMaking] = useState<Record<string, true>>({});
-  const [problems, setProblems] = useState<Record<string, string>>({});
-  const manifest = (card: CodexPictureCard) => {
-    if (!pictures || making[card.key]) return;
-    setMaking(current => ({ ...current, [card.key]: true }));
-    setProblems(({ [card.key]: _, ...rest }) => rest);
-    pictures.manifest(card).catch((error: unknown) => {
-      setProblems(current => ({ ...current, [card.key]: error instanceof Error && error.message ? error.message : 'The picture could not be made. Please try again.' }));
-    }).finally(() => setMaking(({ [card.key]: _, ...rest }) => rest));
-  };
+  const { making, problems, manifest } = useCodexManifest(pictures);
   const artOf = (key: string, subject: CodexPictureCard['subject'], name: string, appearance?: CodexAppearance, atChapterZero?: readonly CodexWorldFact[]): ProfileArt | undefined => {
     if (!pictures) return undefined;
-    const look = appearance?.look;
-    // The world's own look, only while no chapter has shown this one at all.
-    // Once the story has, its passages are the better evidence: the host
-    // writes the look from them rather than from the line the world opened
-    // with, whether that line's own look is missing or since changed.
-    const fromTheStart = appearance ? undefined : worldFact(atChapterZero, 'appearance');
-    const current = look && !appearance?.lookStale
-      ? { summary: look.summary, traits: look.traits }
-      : fromTheStart ? { summary: fromTheStart, traits: {} } : undefined;
+    // What the picture is made from, or nothing while the story has not shown how this one looks.
+    const card = codexPictureCard({ key, subject, name, appearance, atChapterZero });
     return {
       picture: pictures.pictureOf(key), making: Boolean(making[key]), problem: problems[key], cost: manifestCost,
-      // A current look makes the picture at once; otherwise the host writes the look first, from the story's words.
-      ...(appearance || fromTheStart ? { onManifest: () => manifest({ key, subject, name, ...(current ? { look: current } : {}) }) } : {}),
+      ...(card ? { onManifest: () => manifest(card) } : {}),
     };
   };
   // Minor figures being promoted, and why one could not be, by key.

@@ -2,29 +2,32 @@ import type { StoryMemory } from '../components/reader-codex/shared/types';
 
 export type CodexTermType = 'character' | 'faction' | 'artifact' | 'location';
 
-export interface CodexTerm {
+export interface CodexTerm<Entry = any, Type extends string = CodexTermType> {
   /** The literal text matched in chapter prose. */
   term: string;
   /** Category that decides the rendered highlight colour. */
-  type: CodexTermType;
+  type: Type;
   /** The Codex entry the hovercard and reveal card render. */
-  entry: any;
+  entry: Entry;
   /** False when `term` is an alias rather than the entry's canonical name. */
   isCanonicalName: boolean;
 }
 
-export interface CodexHighlighter {
+/** Any term the matcher can carry: the older Codex's, or another record's own. */
+type AnyCodexTerm = CodexTerm<any, string>;
+
+export interface CodexHighlighter<Term extends AnyCodexTerm = CodexTerm> {
   /** Single-group matcher; `String.split` keeps matches at odd indices. */
   regex: RegExp | null;
   /** Case-insensitive lookup for a matched fragment. */
-  resolve(matched: string): CodexTerm | undefined;
-  terms: CodexTerm[];
+  resolve(matched: string): Term | undefined;
+  terms: Term[];
 }
 
-export interface CodexSegment {
+export interface CodexSegment<Term extends AnyCodexTerm = CodexTerm> {
   text: string;
   /** Present when this segment is a Codex mention that should be coloured. */
-  match?: CodexTerm;
+  match?: Term;
 }
 
 const MIN_TERM_LENGTH = 3;
@@ -34,7 +37,7 @@ const MIN_TERM_LENGTH = 3;
  * than evidence that the match ran into a longer word. Guarding these with a
  * word boundary would mean a Han or Kana name never matched at all.
  */
-const UNSPACED_SCRIPT = /[぀-ヿ㐀-䶿一-鿿豈-﫿가-힯]/;
+export const UNSPACED_SCRIPT = /[぀-ヿ㐀-䶿一-鿿豈-﫿가-힯]/;
 
 const WORD_EDGE = /[\p{L}\p{N}_]/u;
 
@@ -110,8 +113,8 @@ export function collectCodexTerms(memory: StoryMemory | undefined): CodexTerm[] 
  * group into the alternation, which shifted `String.split`'s match positions
  * and silently dropped the colour mapping for every name in the chapter.
  */
-export function createCodexHighlighter(terms: CodexTerm[]): CodexHighlighter {
-  const byText = new Map<string, CodexTerm>();
+export function createCodexHighlighter<Term extends AnyCodexTerm = CodexTerm>(terms: Term[]): CodexHighlighter<Term> {
+  const byText = new Map<string, Term>();
   for (const term of terms) {
     const key = term.term.toLowerCase();
     if (!byText.has(key)) byText.set(key, term);
@@ -144,10 +147,10 @@ export function createCodexHighlighter(terms: CodexTerm[]): CodexHighlighter {
  * exactly one capture group. Owning the split here keeps that invariant in one
  * place and lets the whole match-to-colour chain be tested directly.
  */
-export function splitByCodexTerms(
+export function splitByCodexTerms<Term extends AnyCodexTerm = CodexTerm>(
   text: string,
-  highlighter: CodexHighlighter,
-): CodexSegment[] {
+  highlighter: CodexHighlighter<Term>,
+): CodexSegment<Term>[] {
   if (!highlighter.regex || highlighter.terms.length === 0) return [{ text }];
   const parts = text.split(highlighter.regex);
   if (parts.length === 1) return [{ text }];

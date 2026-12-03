@@ -649,7 +649,7 @@ async function walk(browser, viewport, sample) {
   await visibleButton('Reader Settings').click();
   const settings = page.getByRole('dialog', { name: 'Reader Settings' });
   await settings.waitFor();
-  check(JSON.stringify(await settings.getByRole('tab').allTextContents()) === '["Text","Audio","Narration"]', 'Reader Settings should offer Text, Audio, and Narration categories.');
+  check(JSON.stringify(await settings.getByRole('tab').allTextContents()) === '["Text","Highlights","Audio","Narration"]', 'Reader Settings should offer Text, Highlights, Audio, and Narration categories.');
   await settings.getByRole('tab', { name: 'Audio', exact: true }).click();
   const audio = settings.getByTestId('reader-settings-audio');
   await audio.locator('.sap-reader-mixer').waitFor();

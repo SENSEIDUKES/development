@@ -54,6 +54,8 @@ describe('direct OpenAI routing', () => {
 
   it('redacts provider errors and preserves the deadline', async () => {
     await expect(createModelRouter({ credentials: { openai: 'secret' }, fetch: async () => new Response('secret details', { status: 403 }) }).generate(textRequest)).rejects.toThrow('OpenAI returned HTTP 403.');
+    // The status travels with the error, so a host can tell a refused key (401) from a failure worth retrying.
+    await expect(createModelRouter({ credentials: { openai: 'secret' }, fetch: async () => new Response('secret details', { status: 401 }) }).generate(textRequest)).rejects.toMatchObject({ code: 'provider-error', status: 401 });
     const fetchImpl: typeof fetch = async (_url, init) => new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(new Error('secret'))));
     await expect(createModelRouter({ credentials: { openai: 'secret' }, fetch: fetchImpl }).generate({ ...textRequest, timeoutMs: 5 })).rejects.toMatchObject({ code: 'timeout' });
   });

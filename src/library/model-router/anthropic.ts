@@ -27,7 +27,7 @@ const failure = (error: unknown): ModelRouterError => {
   if (error instanceof Anthropic.APIConnectionError) return new ModelRouterError('provider-error', 'Could not reach Anthropic.');
   if (error instanceof Anthropic.APIError) {
     const reason = error instanceof Anthropic.BadRequestError ? `: ${error.message.slice(0, 300)}` : '';
-    return new ModelRouterError('provider-error', `Anthropic returned HTTP ${error.status}${reason}. Check the key, model access and remaining credit.`);
+    return new ModelRouterError('provider-error', `Anthropic returned HTTP ${error.status}${reason}. Check the key, model access and remaining credit.`, error.status);
   }
   return new ModelRouterError('provider-error', 'Anthropic did not return an answer.');
 };

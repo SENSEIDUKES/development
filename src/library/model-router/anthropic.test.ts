@@ -79,7 +79,7 @@ describe('Anthropic direct provider', () => {
     await expect(router(vi.fn(async () => streamed(['{"ok":'], 'max_tokens'))).generate(text)).rejects.toMatchObject({ code: 'output-limit' });
     const unauthorized = vi.fn(async () => new Response(JSON.stringify({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } }), { status: 401, headers: { 'Content-Type': 'application/json' } }));
     const error = await router(unauthorized).generate(text).catch(caught => caught);
-    expect(error).toMatchObject({ code: 'provider-error', message: expect.stringContaining('HTTP 401') });
+    expect(error).toMatchObject({ code: 'provider-error', status: 401, message: expect.stringContaining('HTTP 401') });
     expect(error.message).not.toContain('secret');
     await expect(router(vi.fn()).generate({ ...text, model: 'anthropic/claude-unknown' })).rejects.toMatchObject({ code: 'invalid-model' });
   });

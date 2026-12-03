@@ -12,7 +12,7 @@ async function call(path: string, key: string, init: RequestInit, fetchImpl: typ
   } catch {
     throw new ModelRouterError('provider-error', 'Could not reach OpenAI.');
   }
-  if (!response.ok) throw new ModelRouterError('provider-error', `OpenAI returned HTTP ${response.status}. Check the key, model access and remaining credit.`);
+  if (!response.ok) throw new ModelRouterError('provider-error', `OpenAI returned HTTP ${response.status}. Check the key, model access and remaining credit.`, response.status);
   return response;
 }
 

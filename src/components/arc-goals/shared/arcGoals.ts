@@ -225,23 +225,58 @@ export function arcPlanPacingProblem(plan: ArcPlan): string | undefined {
 }
 
 /**
+ * A planning model's chapter counts, settled so the arc's goals fill it
+ * exactly. The model writes the route and weighs its steps; adding those
+ * weights up to `ARC_LENGTH` is arithmetic it sometimes gets wrong, and that
+ * alone does not cost the whole plan (SENSEI, 2026-12-03: a finished Blueprint
+ * was refused because its Arc 1 goals did not add up to 30). Each goal keeps
+ * its share of the arc in proportion to the count the model gave, from one
+ * chapter to `ARC_GOAL_CHAPTERS.max`. Counts that are not a route of steps
+ * (`arcPlanPacingProblem`) are returned as they are, to be refused.
+ */
+function settleDraftChapters(chapters: readonly unknown[]): unknown[] {
+  const isRoute = chapters.length >= ARC_GOAL_COUNT.min && chapters.length <= ARC_GOAL_COUNT.max
+    && chapters.every(count => Number.isInteger(count) && (count as number) >= 1 && (count as number) <= ARC_GOAL_CHAPTERS.max);
+  if (!isRoute) return [...chapters];
+  const total = (chapters as number[]).reduce((sum, count) => sum + count, 0);
+  if (total === ARC_LENGTH) return [...chapters];
+  const shares = (chapters as number[]).map(count => count * ARC_LENGTH / total);
+  const settled = shares.map(share => Math.min(ARC_GOAL_CHAPTERS.max, Math.max(1, Math.floor(share))));
+  for (let sum = settled.reduce((left, right) => left + right, 0); sum !== ARC_LENGTH;) {
+    const step = sum < ARC_LENGTH ? 1 : -1;
+    // The goal furthest from its share moves first, the earliest on a tie.
+    // A route of ARC_GOAL_COUNT goals always has one that can still move.
+    let pick = -1;
+    settled.forEach((count, index) => {
+      if (step === 1 ? count >= ARC_GOAL_CHAPTERS.max : count <= 1) return;
+      if (pick === -1 || (shares[index] - count) * step > (shares[pick] - settled[pick]) * step) pick = index;
+    });
+    settled[pick] += step;
+    sum += step;
+  }
+  return settled;
+}
+
+/**
  * Turns a model's goal draft into an arc's plan. The arc number is the arc
  * being planned, and each goal is given the identity `arc-N-k`, never one
  * already used by another arc, whatever identity the draft carried. The draft
- * must be a route of steps (`arcPlanPacingProblem`).
+ * must be a route of steps (`arcPlanPacingProblem`); its chapter counts are
+ * settled to fill the arc (`settleDraftChapters`).
  */
 export function arcPlanFromDraft(draft: unknown, arcNumber: number, takenGoalIds: Iterable<string> = []): ArcPlan {
   const goals = (draft as { goals?: unknown } | null)?.goals;
   if (!Array.isArray(goals)) throw new Error('The planned arc has no goals.');
   const taken = new Set(takenGoalIds);
+  const chapterCounts = settleDraftChapters(goals.map(goal => (goal as { chapters?: unknown } | null)?.chapters));
   const plan = {
     arcNumber,
     goals: goals.map((goal, index) => {
       let id = `arc-${arcNumber}-${index + 1}`;
       for (let suffix = 2; taken.has(id); suffix += 1) id = `arc-${arcNumber}-${index + 1}-${suffix}`;
       taken.add(id);
-      const { text, chapters } = (goal ?? {}) as { text?: unknown; chapters?: unknown };
-      return { id, text: typeof text === 'string' ? text.replace(/\s+/g, ' ').trim() : text, chapters } as ArcGoal;
+      const { text } = (goal ?? {}) as { text?: unknown };
+      return { id, text: typeof text === 'string' ? text.replace(/\s+/g, ' ').trim() : text, chapters: chapterCounts[index] } as ArcGoal;
     }),
   };
   const valid = validateArcPlan(plan);

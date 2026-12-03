@@ -146,7 +146,7 @@ export async function generateOpenRouterText(request: OpenRouterTextRequest): Pr
     }
     if (!response.ok || body?.error) {
       const detail = body?.error?.message ?? response.statusText;
-      throw new Error(`OpenRouter ${response.status}: ${detail}`);
+      throw Object.assign(new Error(`OpenRouter ${response.status}: ${detail}`), response.ok ? {} : { status: response.status });
     }
     const choice = body?.choices?.[0];
     const text = choice?.message?.content ?? '';

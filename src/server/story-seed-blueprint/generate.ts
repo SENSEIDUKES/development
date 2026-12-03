@@ -246,7 +246,8 @@ export const generateWorldBlueprint = async (
     ...(reasoningLevel ? { reasoningLevel } : {}),
   });
   // Arc 1 arrives as wording and chapters; the server gives its goals their
-  // identities. A missing or malformed Arc 1 fails loudly, never padded.
+  // identities and settles a route's chapter counts to fill the arc
+  // (arcPlanFromDraft). A missing or malformed Arc 1 fails loudly, never padded.
   const answer = (generated && typeof generated === "object" ? generated : {}) as Record<string, unknown>;
   const reason = (error: unknown) => (error instanceof Error ? error.message : "unknown problem").replace(/\.$/, "");
   let arcOne;

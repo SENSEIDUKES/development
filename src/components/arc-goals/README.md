@@ -19,7 +19,7 @@ The package exposes these through `@seihouse/sen/arc-goals`.
 | Behavior | Owner |
 | --- | --- |
 | Exactly 30 chapters (`ARC_LENGTH`), one standard size the product prices and sells by; a saved plan holds one to ten weighted sequential goals (`MAX_ARC_GOALS`) | Neutral SEN arc contract |
-| Every planned arc is a route of steps: 4 to 10 goals (`ARC_GOAL_COUNT`), none longer than 8 chapters (`ARC_GOAL_CHAPTERS`), each an event a chapter can show happening; refused otherwise (`arcPlanPacingProblem`, in `arcPlanFromDraft`) | Neutral SEN arc contract; both planners are asked for it, and a creator's Arc 1 goal over 8 chapters is refused before the Blueprint call |
+| Every planned arc is a route of steps: 4 to 10 goals (`ARC_GOAL_COUNT`), none longer than 8 chapters (`ARC_GOAL_CHAPTERS`), each an event a chapter can show happening; refused otherwise (`arcPlanPacingProblem`, in `arcPlanFromDraft`). A route whose chapters do not add up to 30 is settled to 30, each goal keeping its share (`settleDraftChapters`) | Neutral SEN arc contract; both planners are asked for it, and a creator's Arc 1 goal over 8 chapters is refused before the Blueprint call |
 | A goal's chapters are a budget, not a quota: a goal reached early hands over to the next in the following chapter, which keeps its own deadline (`activeArcGoal`) | Neutral SEN arc contract; the HARNESS response contract tells the writer the deadline is a limit and that every chapter changes the story's situation |
 | The story length the creator chooses | Story Seed ARC page, Story Length (`story.optional.arcCount`); left blank, the Blueprint suggests one |
 | Destined Ending, story length, Arc 1's goals and the hidden look-ahead | Existing Story Seed Blueprint provider; the Blueprint plans only Arc 1, for the Seed's Story Length when set |
@@ -119,5 +119,10 @@ revision-based editing, and automatic boundary planning.
 
 ## History
 
+- **2026-12-03:** A planned route whose chapter counts do not add up to 30 is settled
+  to 30 instead of refused, each goal keeping its share within 1 to 8 chapters
+  (`settleDraftChapters`, in `arcPlanFromDraft`, for the Blueprint's Arc 1 and every
+  later arc). A Blueprint had been refused for that arithmetic alone. Too few or too
+  many goals, or a goal over 8 chapters, are still refused.
 - **2026-11-19:** Every planned arc has 4 to 10 goals of at most 8 chapters, worked
   out from `ARC_GOAL_CHAPTERS`; saved plans of one to ten goals still read.

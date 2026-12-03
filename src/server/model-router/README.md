@@ -173,6 +173,8 @@ read it.
 
 ## Workshop history
 
+- 2026-12-03 — A provider error carries the HTTP status the provider refused the request with (`ModelRouterError.status`; OpenAI, Anthropic, MiniMax and OpenRouter text). The Blueprint server uses it to say a key was not accepted (401) and that retrying will not help, in place of “Try again”.
+
 - 2026-11-19 — Set separate Chapter, Tagger and Blueprint defaults. Split Cover art / profile from Codex image routing, including the model selection and projected Energy shown for each image action.
 
 - 2026-11-18 — Split Text into Chapter, Tagger and Blueprint. Provider lists show each model’s rounded Energy estimate. Text grades change above 2 and 8 Energy, and image grades above 5 and 12. Picking a priced Chapter or Images model selects its grade automatically. Tagger and Blueprint use their own workloads for the displayed grade.

@@ -227,6 +227,17 @@ describe("protected Story Seed World Blueprint generation", () => {
     expect(storySeed).toEqual(before);
   });
 
+  it('says the server\'s key was refused, and that a retry will not help, when the provider answers 401 (SENSEI, 2026-12-03)', async () => {
+    const model = 'openai/gpt-6.1-terra';
+    const failure = new ModelRouterError('provider-error', 'OpenAI returned HTTP 401. Check the key, model access and remaining credit.', 401);
+    const response = await handleStorySeedBlueprintHttp({ method: 'POST',
+      headers: { Authorization: 'Bearer development-access-token' }, body: { storySeed: canonicalSeed(), model },
+    }, { environment: { ...environment, OPENAI_API_KEY: 'refused-key' }, providerFactory: () => ({ generate: async () => { throw failure; } }) });
+    expect(response.status).toBe(502);
+    expect(response.body).toEqual({ error: "OpenAI did not accept this server's key (OPENAI_API_KEY), so trying again will not help. Choose another writing model in the Model Router, or replace the key on the server. No Story Seed data was changed." });
+    expect(JSON.stringify(response.body)).not.toContain('refused-key');
+  });
+
   it.each(['Provider returned error', 'Story Tags are required', 'Premise is required'])('sanitizes provider failures even when they include validation text: %s', async upstreamText => {
     const model = 'openrouter/openai/gpt-6-luna';
     const failure = new ModelRouterError('provider-error', `OpenRouter 400: ${upstreamText}: private upstream details`);
@@ -285,6 +296,31 @@ describe("protected Story Seed World Blueprint generation", () => {
     const response = await manifest(provider);
     expect(response.status).toBe(502);
     expect((response.body as { error: string }).error).toBe('The generated Arc 1 is invalid: Goal allocations must total 30 chapters. Nothing was saved; generate again.');
+  });
+
+  it('saves an Arc 1 whose route is sound but adds up to 31 chapters, settled to 30 (SENSEI, 2026-12-03)', async () => {
+    const goals = ['Survive the hearing.', 'Meet the tide court.', 'Find the drowned decree.', 'Win the court\'s ear.', 'Expose the regent.', 'Flee the capital.'];
+    const provider = new RecordingProvider({ ...generatedBlueprint(), arcOne: { goals: goals.map((text, index) => ({ text, chapters: [5, 5, 6, 6, 5, 4][index] })) } });
+    const response = await manifest(provider);
+    expect(response.status).toBe(200);
+    const plan = (response.body as WorldBlueprint).arcPlans![0];
+    expect(plan.goals.map(goal => goal.text)).toEqual(goals);
+    expect(plan.goals.map(goal => goal.chapters)).toEqual([5, 5, 6, 5, 5, 4]);
+  });
+
+  it('keeps the creator\'s own chapters when the Blueprint\'s Arc 1 is settled', async () => {
+    const seed = canonicalSeed();
+    seed.story.optional.arcOneGoals = [{ text: 'Reach the hearing.', chapters: 8 }, { text: 'Meet the court.', chapters: 8 }];
+    const added = ['Find the decree.', 'Win the court\'s ear.', 'Expose the regent.', 'Flee the capital.'];
+    // The creator's goals with their chapters, then four more: 32 chapters in all.
+    const provider = new RecordingProvider({ ...generatedBlueprint(), arcOne: { goals: [...seed.story.optional.arcOneGoals, ...added.map(text => ({ text, chapters: 4 }))] } });
+    const response = await handleStorySeedBlueprintHttp({ method: 'POST', headers: { Authorization: 'Bearer development-access-token' }, body: { storySeed: seed } }, { environment, providerFactory: () => provider });
+    expect(response.status).toBe(200);
+    const plan = (response.body as WorldBlueprint).arcPlans![0];
+    expect(plan.goals.map(goal => goal.text)).toEqual(['Reach the hearing.', 'Meet the court.', ...added]);
+    expect(plan.goals.slice(0, 2).map(goal => goal.chapters)).toEqual([8, 8]);
+    expect(plan.goals.reduce((sum, goal) => sum + goal.chapters, 0)).toBe(30);
+    expect(Math.max(...plan.goals.map(goal => goal.chapters))).toBeLessThanOrEqual(8);
   });
 
   it('fails loudly instead of saving an Arc 1 of three long waits (SENSEI, 2026-11-18)', async () => {

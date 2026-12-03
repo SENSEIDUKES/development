@@ -783,3 +783,13 @@ are formatters. That test fails when a language lacks one, when
 a whole screen is left in English, or when the screen's wording changes without the
 list. The rest of Origin (Synopsis, Style, Fate) is still English in the interface
 language files; only the tag names, genres and tag families were translated before.
+
+## 2026-12-03 — Blueprint failures: Arc 1's arithmetic, and a refused key
+
+Two Blueprint failures seen on the deployed site, from its server log. A Blueprint was
+refused because Arc 1's goals did not add up to 30 chapters: the route's counts are now
+settled to 30, each goal keeping its share (`settleDraftChapters` in the arc contract),
+and the creator's own chapters still win afterwards. Two more were retried against an
+OpenAI key OpenAI had refused (HTTP 401), under a message that said to try again: the
+Model Router's error now carries the provider's status, and the Blueprint server says
+the key was not accepted, that a retry will not help, and to choose another model.

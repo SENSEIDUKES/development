@@ -16,7 +16,7 @@ import {
   generateWorldBlueprint,
   type WorldBlueprintModelProvider,
 } from "./generate";
-import { missingKeyMessage, providerKey, resolveChapterModelRoute, resolveTextJobReasoning, textModelProvider } from "../model-router/catalog";
+import { MODEL_PROVIDERS, missingKeyMessage, providerKey, resolveChapterModelRoute, resolveTextJobReasoning, textModelProvider } from "../model-router/catalog";
 import { ModelRouterError } from "@seihouse/library/model-router-server";
 import { isLocalModelDevelopment, LOCAL_LM_STUDIO_MODEL } from '../model-router/catalog';
 import { isSameOriginBrowserRequest } from '../shared/publicGenerationGuard';
@@ -173,6 +173,13 @@ export async function handleStorySeedBlueprintHttp(
   } catch (error) {
     dependencies.onError?.(error, { model });
     const message = error instanceof Error ? error.message : "Unknown Blueprint generation failure";
+    // The provider did not accept the server's key: no retry can succeed, so the
+    // creator is told that rather than "try again" (SENSEI, 2026-12-03: two
+    // Blueprints were retried against an OpenAI key OpenAI had refused).
+    if (error instanceof ModelRouterError && error.code === "provider-error" && error.status === 401) {
+      const { label, keyVariable } = MODEL_PROVIDERS[chosen.provider];
+      return errorResponse(502, `${label} did not accept this server's key (${keyVariable}), so trying again will not help. Choose another writing model in the Model Router, or replace the key on the server. No Story Seed data was changed.`);
+    }
     // Provider text is untrusted and can quote validation phrases or story data.
     if (error instanceof ModelRouterError && error.code === "provider-error") {
       return errorResponse(502, `The model provider failed the Blueprint request for ${model}. Try again or choose another writing model in the Model Router. No Story Seed data was changed.`);

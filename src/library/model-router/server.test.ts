@@ -250,7 +250,7 @@ describe('published Model Router server contract', () => {
       credentials: { openrouter: 'secret' },
       fetch: vi.fn(async () => new Response(JSON.stringify({ error: { message: 'No credits' } }), { status: 402 })) as typeof fetch,
     });
-    await expect(failing.generate(textRequest)).rejects.toMatchObject({ code: 'provider-error', message: 'OpenRouter 402: No credits' });
+    await expect(failing.generate(textRequest)).rejects.toMatchObject({ code: 'provider-error', status: 402, message: 'OpenRouter 402: No credits' });
     expect(ModelRouterError).toBeDefined();
   });
 });

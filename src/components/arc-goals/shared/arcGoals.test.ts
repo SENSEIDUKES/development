@@ -111,4 +111,23 @@ describe('Arcs planned as they begin', () => {
     expect(() => arcPlanFromDraft({ goals: [{ text: 'Too short.', chapters: 12 }] }, 2)).toThrow('total 30');
     expect(() => arcPlanFromDraft({}, 2)).toThrow('no goals');
   });
+
+  it('settles a planned route whose chapters do not add up to the arc, keeping each goal\'s share (SENSEI, 2026-12-03)', () => {
+    const chaptersOf = (counts: number[]) => arcPlanFromDraft({ goals: counts.map((chapters, index) => ({ text: `Step ${index + 1}.`, chapters })) }, 1)
+      .goals.map(goal => goal.chapters);
+    // One over and two under: the goals nearest the next whole chapter move.
+    expect(chaptersOf([5, 5, 6, 6, 5, 4])).toEqual([5, 5, 6, 5, 5, 4]);
+    expect(chaptersOf([3, 4, 5, 6, 4, 3, 3])).toEqual([3, 4, 6, 7, 4, 3, 3]);
+    // No goal is settled past the longest step, or below one chapter.
+    expect(chaptersOf([8, 8, 8, 8])).toEqual([8, 8, 7, 7]);
+    expect(chaptersOf([8, 8, 8, 1])).toEqual([8, 8, 8, 6]);
+    expect(chaptersOf(Array.from({ length: 10 }, () => 8))).toEqual(Array.from({ length: 10 }, () => 3));
+    // A route that already fills the arc is the model's own, untouched.
+    expect(chaptersOf([8, 2, 8, 2, 8, 2])).toEqual([8, 2, 8, 2, 8, 2]);
+    // Only the arithmetic is settled: what is not a route of steps is still refused.
+    expect(() => chaptersOf([10, 10, 9])).toThrow('total 30');
+    expect(() => chaptersOf([12, 6, 6, 5])).toThrow('total 30');
+    expect(() => chaptersOf([12, 6, 6, 6])).toThrow('at most 8 chapters');
+    expect(() => chaptersOf([7.5, 7.5, 7, 7])).toThrow('positive whole chapter allocations');
+  });
 });

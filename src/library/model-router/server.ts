@@ -129,7 +129,7 @@ export function createModelRouter(config: ModelRouterConfig) {
           const message = detail(error);
           if (message.includes('output token limit')) throw new ModelRouterError('output-limit', message);
           if ((error as Error)?.name === 'AbortError') throw new ModelRouterError('timeout', `The provider exceeded the ${Math.ceil(request.timeoutMs / 1000)} second deadline.`);
-          throw new ModelRouterError('provider-error', message);
+          throw new ModelRouterError('provider-error', message, (error as { status?: number } | null)?.status);
         }
       }
       try {

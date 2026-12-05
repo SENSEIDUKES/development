@@ -49,6 +49,27 @@ export interface OverlayPin {
    * character, like a verse number (sentence numbers).
    */
   placement: 'margin' | 'raised';
+  /**
+   * A raised pin drawn as a small round picture instead of a number, in the
+   * same place: just above the character it belongs to (who speaks the line
+   * that starts there). Without an `image` the circle holds the pin's `label`
+   * (an initial); `empty` is a dashed circle with nothing in it, for a place
+   * still waiting for someone.
+   */
+  portrait?: OverlayPortrait;
+}
+
+export interface OverlayPortrait {
+  /** An address an `<img>` can show. */
+  image?: string;
+  /** The circle's color behind an initial; any CSS color. */
+  tone?: string;
+  empty?: boolean;
+  /**
+   * What the portrait is, in words ("Speaker: Mara"). Where the host listens
+   * for presses (`onPinPress`), the portrait is a button under this name.
+   */
+  name?: string;
 }
 
 /**

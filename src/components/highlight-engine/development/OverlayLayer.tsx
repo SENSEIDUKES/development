@@ -10,7 +10,12 @@ const UNDERLINE_HEIGHT = 2;
 /** A dotted line: round dots the line's height across, one every 4px. */
 const dotted = (color: string) => ({ background: `radial-gradient(circle, ${color} 1px, transparent 1.25px) 0 0 / 4px ${UNDERLINE_HEIGHT}px repeat-x` });
 
-interface PlacedPin { id: string; label: string; placement: OverlayPin['placement']; top: number; left?: number; width?: number }
+interface PlacedPin { id: string; label: string; placement: OverlayPin['placement']; top: number; left?: number; width?: number; portrait?: OverlayPin['portrait'] }
+
+/** A portrait is sized from the line it sits above, so it grows with the reader's text, within these bounds. */
+const portraitSize = (lineHeight: number) => Math.round(Math.min(32, Math.max(16, lineHeight * 0.72)));
+/** How far a portrait dips into the empty top of its line's glyph box, so it clears the line above. */
+const PORTRAIT_DIP = 0.14;
 
 /** Raised numbers are set 10px on a 10px line, so their box is known before they are drawn. */
 const RAISED_HEIGHT = 10;
@@ -28,14 +33,17 @@ const RAISED_GAP = 3;
  * word. Tints sit behind the text; numbers use the white space around it —
  * the start margin beside a line, or the line spacing just above a
  * character. It is decorative and hidden from assistive technology; taps pass
- * through to the text, and it does no work while no overlay is set.
+ * through to the text, and it does no work while no overlay is set. The one
+ * exception is a portrait a host listens to (`onPinPress`): it is a button.
  *
  * Drawings are placed on the page beside the words, not on the screen, so
  * they scroll natively with the text: scrolling costs no measuring at all.
  */
-export function OverlayLayer({ overlay, blocks }: {
+export function OverlayLayer({ overlay, blocks, onPinPress }: {
   overlay?: TextHighlightOverlay;
   blocks: readonly TextHighlightBlock[];
+  /** A portrait was pressed: with this, portraits are buttons (at least 44px to the touch); numbers never are. */
+  onPinPress?: (id: string, element: HTMLElement) => void;
 }) {
   const [marks, setMarks] = useState<PlacedMark[]>([]);
   const [pins, setPins] = useState<PlacedPin[]>([]);
@@ -63,7 +71,7 @@ export function OverlayLayer({ overlay, blocks }: {
         if (rects.length) placedMarks.push({ id: mark.id, tone: mark.tone, attention: mark.attention, style: mark.style, line: mark.line, rects });
       }
       const placedPins: PlacedPin[] = [];
-      const raised: Array<PlacedPin & { left: number; width: number }> = [];
+      const raised: Array<PlacedPin & { left: number; width: number; line: number }> = [];
       for (const pin of overlay.pins ?? []) {
         const text = blocks.find(candidate => candidate.id === pin.blockId)?.text;
         if (!text) continue;
@@ -76,18 +84,21 @@ export function OverlayLayer({ overlay, blocks }: {
           placedPins.push({ id: pin.id, label: pin.label, placement: 'margin', top: rect.top + rect.height * BASELINE_RATIO - MARGIN_BASELINE });
           continue;
         }
-        const width = raisedWidth(pin.label);
+        const size = pin.portrait ? portraitSize(rect.height) : undefined;
+        const width = size ?? raisedWidth(pin.label);
         // Ends where the character's glyph box begins, and stays on screen: the page never scrolls sideways.
-        const entry = { id: pin.id, label: pin.label, placement: 'raised' as const, top: rect.top - RAISED_HEIGHT, width,
+        const entry = { id: pin.id, label: pin.label, placement: 'raised' as const, width, line: rect.top, portrait: pin.portrait,
+          top: size ? rect.top - size + Math.round(rect.height * PORTRAIT_DIP) : rect.top - RAISED_HEIGHT,
           left: Math.max(4 - origin.left, Math.min(rect.left, window.innerWidth - origin.left - width - 4)) };
         raised.push(entry);
         placedPins.push(entry);
       }
-      // Sentences that start closer together than a number is wide never stack their numbers: the later one moves along.
-      raised.sort((first, second) => first.top - second.top || first.left - second.left);
+      // Pins on one line that start closer together than they are wide never stack: the later one moves along
+      // (a sentence's number after the portrait of whoever speaks it).
+      raised.sort((first, second) => first.line - second.line || first.left - second.left);
       raised.forEach((pin, index) => {
         const previous = raised[index - 1];
-        if (previous && Math.abs(pin.top - previous.top) < 1) pin.left = Math.max(pin.left, previous.left + previous.width + RAISED_GAP);
+        if (previous && Math.abs(pin.line - previous.line) < 1) pin.left = Math.max(pin.left, previous.left + previous.width + RAISED_GAP);
       });
       setMarks(placedMarks);
       setPins(placedPins);
@@ -106,9 +117,20 @@ export function OverlayLayer({ overlay, blocks }: {
         : <span key={`${mark.id}:${index}`} className="sen-overlay-mark" data-overlay-id={mark.id} data-attention={mark.attention ? '' : undefined}
           style={{ ...rect, background: mark.tone }} />))}
     </div>
-    <div className="sen-text-highlight-overlay sen-text-highlight-overlay--pins" aria-hidden="true">
-      {pins.map(pin => <span key={pin.id} className="sen-overlay-pin" data-placement={pin.placement} data-overlay-id={pin.id}
-        style={pin.placement === 'margin' ? { top: pin.top } : { top: pin.top, left: pin.left }}>{pin.label}</span>)}
+    <div className="sen-text-highlight-overlay sen-text-highlight-overlay--pins" aria-hidden={onPinPress ? undefined : true}>
+      {pins.map(pin => {
+        if (!pin.portrait) return <span key={pin.id} className="sen-overlay-pin" data-placement={pin.placement} data-overlay-id={pin.id} aria-hidden="true"
+          style={pin.placement === 'margin' ? { top: pin.top } : { top: pin.top, left: pin.left }}>{pin.label}</span>;
+        const { image, empty, tone, name } = pin.portrait;
+        const place = { top: pin.top, left: pin.left, width: pin.width, height: pin.width, fontSize: Math.round((pin.width ?? 0) * 0.5) };
+        const face = <span className="sen-overlay-portrait-face" data-empty={empty ? '' : undefined} style={{ background: image || empty ? undefined : tone }}>
+          {image ? <img src={image} alt="" draggable={false} /> : empty ? null : pin.label}
+        </span>;
+        return onPinPress
+          ? <button key={pin.id} type="button" className="sen-overlay-pin sen-overlay-portrait" data-placement="raised" data-overlay-id={pin.id} style={place}
+            aria-label={name} title={name} onClick={event => onPinPress(pin.id, event.currentTarget)}>{face}</button>
+          : <span key={pin.id} className="sen-overlay-pin sen-overlay-portrait" data-placement="raised" data-overlay-id={pin.id} style={place} aria-hidden="true">{face}</span>;
+      })}
     </div>
   </>;
 }

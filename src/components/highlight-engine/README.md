@@ -90,7 +90,9 @@ gains the dashed amber line just below it. Colored words, a third style, is
 planned. The host chooses each tint's color. `pins` are
 quiet numbers in the white space: `margin` sits in the start margin level with
 a line's baseline (paragraph numbers, e.g. ¶2); `raised` sits in the line
-spacing just above a character, like a verse number (sentence numbers). They
+spacing just above a character, like a verse number (sentence numbers). A
+raised pin with a `portrait` is drawn there as a small round picture instead
+(who speaks the line that starts at that character). Numbers
 use the system face at the prose's own color and reduced strength, with no
 box. Raised numbers rely on the engine's open line spacing (1.85, about 12 px
 between lines); margin numbers need about 30 px of start margin from the host
@@ -337,6 +339,7 @@ browser evidence out of the consuming surface. No integration was performed.
 
 ## Workshop history
 
+- **2026-12-05:** A raised pin can be a `portrait`: a small round picture (or an initial on a color, or an empty dashed circle) in the same place as a raised number, just above the character it belongs to, sized from that line's height. Create mode uses it to show who speaks each spoken line (SENSEI: put the speaker's image above the lettering where the line starts, like the numbers). Pins on one line that would touch move along, so a sentence's number follows its speaker's portrait. With the engine's `onPinPress`, a portrait is a button (named by `portrait.name`, at least 44px to the touch) that reports its id and element, so a host can open a picker on it; numbers are never pressed.
 - **2026-11-30:** The Reader now draws its Codex names with overlay marks (a fill, or an underline solid or dotted), so the styles Create mode introduced are on in the regular Reader. The Overlay Layer draws nothing, instead of failing, in a document that has no layout to measure.
 
 - **2026-11-08:** Sound Cues fit 1–12 whole words (SENSEI: the 8-word cap was blocking cues the writer tagged), for a cue placed by hand and one the writer tags alike.

@@ -22,11 +22,12 @@ export type CreateTagGroupId = 'media' | 'info';
 /** What the page lights: every tag, none, or one kind. */
 export type CreateTagLit = 'all' | 'off' | CreateTagKind;
 
-export const CREATE_TAG_KINDS: Readonly<Record<CreateTagKind, { label: string; attachment: string; tagger: ChapterTaggingKind; finding: keyof ChapterTagFindings; line?: OverlayMarkLine }>> = {
+export const CREATE_TAG_KINDS: Readonly<Record<CreateTagKind, { label: string; attachment: string; tagger: ChapterTaggingKind; finding: keyof ChapterTagFindings; line?: OverlayMarkLine; portrait?: true }>> = {
   soundscape: { label: 'Soundscape', attachment: SOUNDSCAPE_CHANGE_KIND, tagger: 'Soundscape and atmosphere', finding: 'music' },
   atmosphere: { label: 'Atmosphere', attachment: ATMOSPHERE_CHANGE_KIND, tagger: 'Soundscape and atmosphere', finding: 'atmosphere' },
   cues: { label: 'Sound Cues', attachment: SOUND_CUE_KIND, tagger: 'Sound Cues', finding: 'cues' },
-  speakers: { label: 'Speakers', attachment: SPEAKER_KIND, tagger: 'Speakers', finding: 'speakers' },
+  // A portrait above the line, not an underline (SENSEI, 2026-12-05): who speaks is seen, not read.
+  speakers: { label: 'Speakers', attachment: SPEAKER_KIND, tagger: 'Speakers', finding: 'speakers', portrait: true },
   holdings: { label: 'Holdings', attachment: HOLDING_CHANGE_KIND, tagger: 'Holdings', finding: 'holdings' },
   appearances: { label: 'Appearances', attachment: APPEARANCE_KIND, tagger: 'Appearances', finding: 'appearances' },
   // A dotted underline (SENSEI, 2026-11-04): Status reads apart from the other Story info lines.
@@ -57,6 +58,9 @@ export const createTagStyle = (kind: CreateTagKind): OverlayMarkStyle => CREATE_
  * the parent styles; this is the customization within one.
  */
 export const createTagLine = (kind: CreateTagKind): OverlayMarkLine => CREATE_TAG_KINDS[kind].line ?? 'solid';
+
+/** Whether a kind is drawn as portraits above its lines (Speakers) instead of marks on its words. */
+export const createTagPortrait = (kind: CreateTagKind): boolean => Boolean(CREATE_TAG_KINDS[kind].portrait);
 
 /** The color a kind's marks wear on the page. */
 export const createTagTone = (kind: CreateTagKind) => ATTACHMENT_COLORS[CREATE_TAG_KINDS[kind].attachment].tone;

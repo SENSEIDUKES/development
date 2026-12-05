@@ -1,0 +1,18 @@
+/*
+ * Create mode's tag bar stays just under the Reader's top bar as the chapter
+ * scrolls, and moves up to the screen's top when that bar clears the page.
+ */
+.create-tag-bar {
+  top: calc(4.5rem + env(safe-area-inset-top) + 0.5rem);
+  transition: top 180ms ease-out;
+}
+.reader-frame:has(.reader-top-bar[data-scroll-hidden="true"]) .create-tag-bar {
+  top: calc(env(safe-area-inset-top) + 0.5rem);
+}
+@media (prefers-reduced-motion: reduce) {
+  .create-tag-bar { transition: none; }
+}
+/* The kinds swipe sideways without a scrollbar drawn over them; they fade out at the row's end, so more are seen to follow. */
+.create-tag-kinds { scrollbar-width: none; mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent); }
+[dir="rtl"] .create-tag-kinds { mask-image: linear-gradient(to left, #000 calc(100% - 1.5rem), transparent); }
+.create-tag-kinds::-webkit-scrollbar { display: none; }

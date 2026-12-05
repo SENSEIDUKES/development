@@ -389,6 +389,29 @@ From SENSEI, step one toward themed Reader Chambers: every color the Reader pain
 
 ## History
 
+- **2026-12-05 (a slim tag bar, and speakers as portraits):** SENSEI, ahead of
+  Create mode's sound timeline: the tag panel "takes up the whole screen", and
+  speaker tags should read like Fish Audio's, a round picture where a
+  character speaks. `CreateTagPanel` is now one bar a line tall: every kind's
+  swatch, name and count in one row (swiped sideways inside the bar on a
+  narrow page), with what a kind holds on a line that opens under it when it
+  is lit alone. The bar stays under the Reader's top bar as the chapter
+  scrolls; the page's notices stay at the chapter's top. Speakers are no
+  longer underlined: `speakerPortraits.ts` puts a portrait just above where
+  each spoken line starts, as a Highlight Engine pin. It is the speaker's own
+  Codex picture (the same `pictureOf` the Codex and the card over the chapter
+  use, under the same card key), or their initial on a color of their own
+  until they are manifested; a quoted line with no speaker record gets an
+  empty dashed circle. Portraits show only in Create mode while Speakers are
+  lit. On a chapter that can be changed, pressing a portrait opens
+  `SpeakerPicker` beside it: the main character, everyone speaking in the
+  chapter, then the rest of the story's characters, each with their Codex
+  face. Choosing one changes the line's speaker record (or places one on a
+  line that had none) as `origin: 'manual'`, saved with the page like any
+  other change; "Nobody" takes the record off quoted words that are not
+  speech. A sealed chapter's portraits are not pressed. A voice clip already
+  made for a line is not remade when its speaker changes, and a name the
+  story does not know yet cannot be typed in.
 - **2026-11-30 (manifesting while reading):** SENSEI: "bring back highlighted
   codex entries in the prose, as well as the image manifestation that comes
   with it", built on what this repository already has, not the old Library's

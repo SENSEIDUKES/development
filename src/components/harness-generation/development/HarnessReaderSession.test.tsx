@@ -1204,9 +1204,9 @@ describe('Create mode in the HARNESS Reader', { timeout: 20_000 }, () => {
     expect([...panel()!.querySelectorAll('[data-tag-kind]')].map(kind => kind.getAttribute('data-tag-kind')))
       .toEqual(['soundscape', 'atmosphere', 'cues', 'speakers', 'holdings', 'appearances', 'status', 'place', 'ties', 'setting']);
     expect(panel()!.getAttribute('data-lit')).toBe('all');
-    // Each group is drawn its own way, and the legend's swatch shows which: Media highlighted, Story info underlined.
+    // Each group is drawn its own way, and the legend's swatch shows which: Media highlighted, Story info underlined, Speakers as portraits.
     expect([...panel()!.querySelectorAll('[data-tag-kind] [data-swatch]')].map(swatch => swatch.getAttribute('data-swatch')))
-      .toEqual(['fill', 'fill', 'fill', 'underline', 'underline', 'underline', 'underline-dotted', 'underline', 'underline', 'underline']);
+      .toEqual(['fill', 'fill', 'fill', 'portrait', 'underline', 'underline', 'underline-dotted', 'underline', 'underline', 'underline']);
     // Create mode stays on from chapter to chapter: the newest can be changed.
     await click(byLabel('Next Chapter'), 'Next Chapter');
     expect(create().getAttribute('aria-pressed')).toBe('true');
@@ -1255,6 +1255,34 @@ describe('Create mode in the HARNESS Reader', { timeout: 20_000 }, () => {
     await click(button => button.getAttribute('data-tag-kind') === 'cues', 'Sound Cues');
     expect(marks().length).toBeGreaterThan(0);
     marks().forEach(mark => expect(mark.dataset.style).toBeUndefined());
+  });
+  it('shows who speaks as a portrait above the line, and a pressed portrait chooses who speaks it', async () => {
+    const { controller, storyId } = await story({ written: 1, replies: [reply('Low Tide', [
+      'The tide pulled back from the drowned gate.',
+      '[[@MC]] “Ring the bells,” Mara said.',
+      'The sign read “Keep out.”',
+    ])] });
+    await mount(<Host controller={controller} storyId={storyId} openAtChapter={1} openInCreate />);
+    const authoring = container.querySelector<HTMLElement>('[data-testid="chapter-authoring"]')!;
+    const portraits = () => [...authoring.querySelectorAll<HTMLButtonElement>('button.sen-overlay-portrait')];
+    const speakers = () => controller.snapshot().chapters[0].speakers ?? [];
+    // The spoken line has its speaker's portrait; the sign nobody says has an empty one. Neither is underlined.
+    expect(speakers().map(record => record.anchor.selectedText)).toEqual(['“Ring the bells,”']);
+    expect(portraits().map(portrait => portrait.getAttribute('aria-label'))).toEqual([`Speaker: ${speakers()[0].payload.speaker}`, 'Speaker: nobody yet']);
+    expect(authoring.querySelector(`[data-overlay-id="mark:${speakers()[0].id}"]`)).toBeNull();
+    // The empty portrait gives the sign to someone: a new record on its words, saved with the page.
+    await click(button => button === portraits()[1], 'the empty portrait');
+    const picker = () => document.querySelector<HTMLElement>('[data-testid="speaker-picker"]');
+    expect(picker()!.textContent).toContain('“Keep out.”');
+    expect(picker()!.querySelector('[data-testid="speaker-picker-clear"]')).toBeNull();
+    await click(button => Boolean(button.closest('[data-testid="speaker-picker"]')) && button.hasAttribute('data-speaker-key'), 'a speaker');
+    expect(picker()).toBeNull();
+    expect(speakers().map(record => [record.anchor.selectedText, record.payload.origin])).toEqual([['“Ring the bells,”', 'harness'], ['“Keep out.”', 'manual']]);
+    // Its portrait takes the speaker off again: quoted words that are not speech.
+    await click(button => button === portraits()[1], 'the portrait on the sign');
+    await click(button => button.getAttribute('data-testid') === 'speaker-picker-clear', 'Nobody');
+    expect(speakers().map(record => record.anchor.selectedText)).toEqual(['“Ring the bells,”']);
+    expect(portraits()[1].getAttribute('aria-label')).toBe('Speaker: nobody yet');
   });
   it('opens in Create mode when asked, and tags the chapter again from it', async () => {
     const { controller, storyId } = await story({ written: 2 });

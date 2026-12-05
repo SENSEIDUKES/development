@@ -655,7 +655,7 @@ export function HarnessReaderSession({
         // opens with its new tags and no edit saves the tags it had before over them.
         ? <ChapterAuthoring key={`${chapter.id}:${chapter.tagging?.at ?? ''}:${chapter.tagging?.media?.at ?? ''}:${authorable}`} handle={authorable ? authoringHandle : undefined} chapter={chapter} controller={controller}
             locale={story.originalLanguage} text={text} articleRef={articleRef} editable={authorable} sealedNote={authorable ? undefined : sealedNote}
-            entries={entries} tagging={onTagChapter && {
+            entries={entries} pictureOf={pictures?.pictureOf} tagging={onTagChapter && {
               gap: tagGap, run: () => onTagChapter(chapter.id), cost: renderCost?.('tag'),
               ...(onTagChapterMedia ? { media: { gap: mediaTagGap, run: () => onTagChapterMedia(chapter.id) } } : {}),
             }}

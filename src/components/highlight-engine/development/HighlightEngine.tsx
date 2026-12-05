@@ -22,6 +22,8 @@ export interface HighlightEngineProps {
   editable?: boolean;
   /** Tints behind the prose and quiet numbers beside it (for example an Audio overlay). Absent means no overlay work at all. */
   overlay?: TextHighlightOverlay;
+  /** A portrait pin was pressed (its id, and its element to anchor a picker on). With this, portraits are buttons. */
+  onPinPress?: (id: string, element: HTMLElement) => void;
   /** The prose's language, used to find word edges (the word under a right-click). */
   locale?: string;
   className?: string;
@@ -35,7 +37,7 @@ export interface HighlightEngineProps {
  * undo records it reports.
  */
 export function HighlightEngine({
-  blocks, onBlocksChange, onSelectionChange, actions = [], removeActions = [], renderBlockText, editable = true, overlay, locale,
+  blocks, onBlocksChange, onSelectionChange, actions = [], removeActions = [], renderBlockText, editable = true, overlay, onPinPress, locale,
   className = '', style,
 }: HighlightEngineProps) {
   const tracker = useSelectionTracker(blocks, onSelectionChange, { removable: editable, locale });
@@ -76,7 +78,7 @@ export function HighlightEngine({
     data-selection-mode={editable ? 'owned' : 'native'}>
     {editable && <span id={instructionsId} className="sen-selection-instructions">Hold a word, then tap Select text. With a mouse, drag to select. With a keyboard, press Enter to select a word, Shift and arrow keys to extend, then Tab for actions. Escape clears the selection.</span>}
     {editable && <span role="status" className="sen-selection-instructions">{selection && !tracker.dragging ? `Selected: ${selection.selectedText}` : ''}</span>}
-    <OverlayLayer overlay={overlay} blocks={blocks} />
+    <OverlayLayer overlay={overlay} blocks={blocks} onPinPress={onPinPress} />
     {selection && !editing && <SelectionHighlight rectangles={rectangles} />}
     {blocks.map(block => <p key={block.id} data-sen-text-block={block.id} tabIndex={editable ? 0 : -1} aria-describedby={editable ? instructionsId : undefined}>
       {editing && selection?.blockId === block.id ? <>

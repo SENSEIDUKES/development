@@ -69,6 +69,17 @@
 .sen-overlay-pin { position: absolute; color: inherit; opacity: .6; white-space: nowrap; letter-spacing: 0;
   font: 600 10px/10px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-variant-numeric: tabular-nums; }
 .sen-overlay-pin[data-placement="margin"] { font-size: 11px; line-height: 12px; inset-inline-end: calc(100% + 6px); }
+/* A portrait: a small round picture (or an initial on its color) above the character it belongs to. */
+.sen-overlay-portrait { opacity: 1; display: block; padding: 0; border: 0; background: none; line-height: 1; }
+.sen-overlay-portrait-face { display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; border-radius: 9999px;
+  color: #fff; background: #334155; box-shadow: 0 0 0 1.5px var(--sen-overlay-portrait-ring, rgba(45, 212, 191, .95)), 0 0 0 3px var(--sen-overlay-portrait-gap, rgba(0, 0, 0, .75)); }
+.sen-overlay-portrait-face img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+.sen-overlay-portrait-face[data-empty] { background: transparent; box-shadow: none; border: 1.5px dashed currentColor; color: inherit; opacity: .45; }
+/* A portrait the host listens to is a button: taps reach it, and its touch area is at least 44px however small it is drawn. */
+button.sen-overlay-portrait { pointer-events: auto; cursor: pointer; border-radius: 9999px; -webkit-tap-highlight-color: transparent; }
+button.sen-overlay-portrait::after { content: ''; position: absolute; inset: min(0px, calc((100% - 44px) / 2)); }
+button.sen-overlay-portrait:hover .sen-overlay-portrait-face, button.sen-overlay-portrait:focus-visible .sen-overlay-portrait-face { filter: brightness(1.2); }
+button.sen-overlay-portrait:focus-visible { outline: 2px solid var(--sen-overlay-portrait-ring, rgba(45, 212, 191, .95)); outline-offset: 4px; }
 
 .sen-text-highlight-controls .sen-text-highlight-select { width: 100%; display: flex; align-items: center; justify-content: flex-start; gap: 10px; text-align: left; }
 

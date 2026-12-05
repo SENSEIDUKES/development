@@ -28,7 +28,9 @@ import type { HarnessTagFocus } from '../../../narrative/generation';
 import { CreateTagPanel } from './CreateTagPanel';
 import { READ_ALOUD_TONE } from './ProseChapterBody';
 import type { NarrationHighlight } from './useFollowNarration';
-import { CREATE_TAG_GROUPS, CREATE_TAG_KINDS, createTagLine, createTagRows, litKinds, type CreateTagKind, type CreateTagLit } from './createTags';
+import { CREATE_TAG_GROUPS, CREATE_TAG_KINDS, createTagLine, createTagPortrait, createTagRows, litKinds, type CreateTagKind, type CreateTagLit } from './createTags';
+import { giveLineTo, speakerOptions, speakerSpots, type SpeakerOption } from './speakerPortraits';
+import { SpeakerPicker } from './SpeakerPicker';
 import type { HarnessGenerationController } from '../shared/controller';
 import type { ReaderChapter } from './readerChapterBody';
 import './reader-colors.css';
@@ -115,7 +117,10 @@ const KIND_NAMES: Record<string, [string, string]> = {
  * Chapter Tagger's page and Create mode's overlays made one). The panel above
  * the chapter holds every tag in two groups, Media and Story info; a kind
  * lights alone with the page's numbering (P2 S6), Off shows the page as a
- * reader sees it, and Tag this chapter (again) reads it again.
+ * reader sees it, and Tag this chapter (again) reads it again. Speakers are
+ * portraits above where each spoken line starts: the speaker's Codex picture.
+ * On a chapter that can be changed, pressing a portrait chooses who speaks
+ * its line (or nobody, for quoted words that are not speech).
  *
  * On a chapter that can be changed (`editable`), highlight words to change
  * them (Edit), to place a Sound Cue, or to change the soundscape or
@@ -128,7 +133,7 @@ const KIND_NAMES: Record<string, [string, string]> = {
  * again or removes it, or the chapter is sealed. A changed chapter is marked
  * as changed, so it is read again at its seal.
  */
-export function ChapterAuthoring({ chapter, controller, locale, text, articleRef, handle, editable = true, sealedNote, entries, tagging, highlight, reading = false, lit: litFromHost, onLight }: {
+export function ChapterAuthoring({ chapter, controller, locale, text, articleRef, handle, editable = true, sealedNote, entries, pictureOf, tagging, highlight, reading = false, lit: litFromHost, onLight }: {
   chapter: ReaderChapter;
   controller: HarnessGenerationController;
   locale: string;
@@ -141,6 +146,8 @@ export function ChapterAuthoring({ chapter, controller, locale, text, articleRef
   sealedNote?: string;
   /** The story's Codex entries, so a tag reads by the name the Codex knows. */
   entries?: readonly CodexEntry[];
+  /** The Codex's own pictures, by card key: a speaker's portrait is the picture their card shows. */
+  pictureOf?: (key: string) => string | undefined;
   /** Tag this chapter (again); absent where this Reader cannot tag. */
   tagging?: {
     gap?: string;
@@ -303,6 +310,25 @@ export function ChapterAuthoring({ chapter, controller, locale, text, articleRef
   const opens = { [SOUNDSCAPE_CHANGE_KIND]: Boolean(opening?.soundscape ?? chapter.scene?.music ?? chapter.scene?.soundscape), [ATMOSPHERE_CHANGE_KIND]: Boolean(opening?.atmosphere ?? chapter.scene?.atmosphere) };
   // The sentence Listen is reading stays lit in Create mode, as in the Reader, tags shown or hidden.
   const spoken = reading && highlight && highlight !== 'title' ? { id: 'read-aloud', selection: highlight, tone: READ_ALOUD_TONE } : undefined;
+  // Every spoken line on the page: its portrait, and whose it is.
+  const pageSpeakers = useMemo(() => state.attachments.filter(attachment => attachment.kind === SPEAKER_KIND) as SpeakerAttachment[], [state]);
+  const spots = useMemo(() => speakerSpots({ blocks: state.manuscript.paragraphs, speakers: pageSpeakers, entries, pictureOf }), [state, pageSpeakers, entries, pictureOf]);
+  // The portrait pressed, and where it is on the page: the picker opens there.
+  const page = useRef<HTMLDivElement>(null);
+  const [picking, setPicking] = useState<{ pin: string; at: { left: number; top: number; size: number }; from: HTMLElement }>();
+  const pickedSpot = picking && changeable ? spots.find(spot => spot.pin.id === picking.pin) : undefined;
+  const pickSpeaker = (pin: string, from: HTMLElement) => {
+    const origin = page.current?.getBoundingClientRect();
+    const box = from.getBoundingClientRect();
+    if (origin) setPicking({ pin, from, at: { left: box.left - origin.left, top: box.top - origin.top, size: box.width } });
+  };
+  const closePicker = () => { if (picking?.from.isConnected) picking.from.focus({ preventScroll: true }); setPicking(undefined); };
+  /** The page's speaker records replaced, everything else as it is. */
+  const setSpeakers = (next: readonly SpeakerAttachment[]) => {
+    update(current => ({ ...current, attachments: [...current.attachments.filter(attachment => attachment.kind !== SPEAKER_KIND), ...next] }));
+    setPicking(undefined);
+  };
+  const speakerChoices = useMemo((): SpeakerOption[] => (pickedSpot ? speakerOptions({ speakers: pageSpeakers, entries, pictureOf }) : []), [pickedSpot, pageSpeakers, entries, pictureOf]);
   const tags = useMemo(() => {
     if (lit === 'off') return undefined;
     const kinds = litKinds(lit);
@@ -310,11 +336,14 @@ export function ChapterAuthoring({ chapter, controller, locale, text, articleRef
       .flatMap(([kind, change]) => kinds.includes(kind) && opens[change] ? [openingSoundMark(state.manuscript, change)].filter(mark => mark !== undefined) : []);
     // One kind alone shows the page's numbering, the way the model addresses it.
     // Each group in its own style (Media as highlights, Story info as underlines), each kind with its own line (Status dotted).
-    const marks = CREATE_TAG_GROUPS.flatMap(group => group.kinds.filter(kind => kinds.includes(kind)).flatMap(kind =>
+    const marks = CREATE_TAG_GROUPS.flatMap(group => group.kinds.filter(kind => kinds.includes(kind) && !createTagPortrait(kind)).flatMap(kind =>
       attachmentMarks(state, [CREATE_TAG_KINDS[kind].attachment], { style: group.style, line: createTagLine(kind) })));
-    return { marks: [...starts, ...marks], ...(kinds.length === 1 ? { pins: structurePins(state.manuscript) } : {}) };
+    // Speakers are portraits above their lines, each the speaker's own Codex picture; ahead of the numbering, so a sentence's number follows its speaker.
+    const portraits = kinds.includes('speakers') ? spots.map(spot => spot.pin) : [];
+    const pins = [...portraits, ...(kinds.length === 1 ? structurePins(state.manuscript) : [])];
+    return { marks: [...starts, ...marks], ...(pins.length ? { pins } : {}) };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- opens is read from the chapter and its opening, both deps through state and opening
-  }, [lit, state, opening]);
+  }, [lit, state, opening, spots]);
   const overlay = useMemo(() => !spoken ? tags : { ...tags, marks: [spoken, ...tags?.marks ?? []] },
   // eslint-disable-next-line react-hooks/exhaustive-deps -- spoken is rebuilt from highlight and reading
     [tags, reading, highlight]);
@@ -404,13 +433,18 @@ export function ChapterAuthoring({ chapter, controller, locale, text, articleRef
       style={{ fontFamily: text.titleFont.family }}
       className={`mt-1 rounded text-[length:calc(1.5rem*var(--reader-scale,1))] font-normal text-(--reader-light) transition-colors sm:text-[length:calc(1.875rem*var(--reader-scale,1))] ${reading && highlight === 'title' ? 'bg-(--reader-accent-bright)/15' : ''}`}>{chapterTitleText(chapter.title) || chapter.title}</h1>
     {/* A quiet gutter on phones gives the overlay's ¶ numbers room, so turning an overlay on never moves a word. */}
-    <div className="ps-3 sm:ps-0">
+    <div ref={page} className="relative ps-3 sm:ps-0">
       <HighlightEngine blocks={state.manuscript.paragraphs} onBlocksChange={changeable ? edit : keepProse}
-        {...changeable ? { actions, removeActions } : {}} editable={changeable} overlay={overlay} locale={locale} className="mt-6 text-(--reader-text-soft)"
+        {...changeable ? { actions, removeActions, onPinPress: pickSpeaker } : {}} editable={changeable} overlay={overlay} locale={locale} className="mt-6 text-(--reader-text-soft)"
         renderBlockText={block => {
           const blockCues = cues.filter(cue => cue.anchor.blockId === block.id);
           return blockCues.length ? <InlineAudioText text={block.text} cues={blockCues} renderText={words => words} /> : block.text;
         }} />
+      {/* A portrait pressed: who speaks its line is chosen beside it, and saved with the page. */}
+      {pickedSpot && picking && <SpeakerPicker at={picking.at} line={pickedSpot.text} options={speakerChoices} chosen={pickedSpot.speakerKey}
+        onChoose={option => setSpeakers(giveLineTo(pageSpeakers, pickedSpot, option))}
+        onClear={pickedSpot.record ? () => setSpeakers(pageSpeakers.filter(record => record.id !== pickedSpot.record!.id)) : undefined}
+        onClose={closePicker} />}
     </div>
   </article>;
 }

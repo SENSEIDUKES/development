@@ -61,6 +61,7 @@ export const ownershipRules = [
   ['src/components/rewards/', 'library', 'rewards'],
   ['src/components/familiar-training/', 'library', 'familiar'],
   ['src/components/provenance/', 'deferred', 'cross-product provenance (unexported by approval)'],
+  ['src/components/timing-map/', 'deferred', 'cross-product timing map (unexported until its lane is chosen)'],
   ['src/components/card-workshop/', 'workshop', 'card inspection'],
   ['src/components/palette-materials/', 'workshop', 'visual palette inspection'],
   ['src/server/', 'host', 'backend'],

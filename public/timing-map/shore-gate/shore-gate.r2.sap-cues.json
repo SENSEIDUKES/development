@@ -1,0 +1,75 @@
+{
+  "version": "sap-cues/1",
+  "id": "ne:workshop-timing-map:shore-gate:en:voice",
+  "metadata": {
+    "title": "The Shore Gate",
+    "chapterId": "shore-gate",
+    "source": "seihouse.timing/1",
+    "audioFile": "shore-gate.r2.mp3",
+    "audioSha256": "8feba457899abe3f10885ca72542e0ebe202b630a90703e0b74e3fbb0e398e5d",
+    "revision": 2
+  },
+  "assets": {
+    "spritePacks": {
+      "default": {
+        "src": "https://media.seihouse.org/SEN/AUDIO/CUE/Locations/Signatures/Sect_Gong_1.mp3",
+        "clips": {
+          "Sect_Gong_1": {
+            "offset": 0,
+            "duration": 14
+          }
+        }
+      }
+    }
+  },
+  "cues": [
+    {
+      "id": "atmosphere:opening",
+      "trigger": {
+        "kind": "time",
+        "at": 0
+      },
+      "actions": [
+        {
+          "command": "ambience.crossfade",
+          "profile": "sen-atmosphere-wind-strong-wind-2",
+          "durationMs": 1500
+        }
+      ],
+      "fireOnSeek": true,
+      "replayable": true
+    },
+    {
+      "id": "sound-cue:c1-p1:57-78",
+      "trigger": {
+        "kind": "time",
+        "at": 9.538
+      },
+      "actions": [
+        {
+          "command": "sprite.play",
+          "pack": "default",
+          "clip": "Sect_Gong_1",
+          "volume": 1
+        }
+      ],
+      "replayable": true
+    },
+    {
+      "id": "atmosphere-change:shore-gate",
+      "trigger": {
+        "kind": "time",
+        "at": 19.046
+      },
+      "actions": [
+        {
+          "command": "ambience.crossfade",
+          "profile": "sen-atmosphere-waves-strong-waves-1",
+          "durationMs": 1500
+        }
+      ],
+      "fireOnSeek": true,
+      "replayable": true
+    }
+  ]
+}

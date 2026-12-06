@@ -293,6 +293,7 @@ export { createHarnessSenStory } from '../../components/harness-generation/share
 export * from '../../narrative/generation';
 export { HarnessReaderSession, type HarnessReaderWriting, type ReaderGenerationCost, type ReaderHostTools, type ReaderSoundAuthoring } from '../../components/harness-generation/development/HarnessReaderSession';
 export { ProseChapterBody } from '../../components/harness-generation/development/ProseChapterBody';
+export { speakerCardKey } from '../../components/harness-generation/development/speakerPortraits';
 export { ReaderAudioNote } from '../../components/harness-generation/development/ReaderAudioNote';
 export { ReaderPanel, useWideReader } from '../../components/harness-generation/development/ReaderPanel';
 export type { ReaderLayer } from '../../components/harness-generation/development/HarnessReaderSession';

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build:tag-fingerprints": "node scripts/buildStoryTagFingerprints.mjs",
+    "build:timing-map-scene": "node scripts/buildTimingMapScene.mjs",
     "build": "npm run check:fonts && tsc -b && node scripts/checkNovelExpandedApp.mjs && vite build && node scripts/buildHarnessGenerationApi.mjs && node scripts/buildStorySeedBlueprintApi.mjs && node scripts/buildStoryCoverApi.mjs && node scripts/buildImageLabApi.mjs && node scripts/buildProfilePictureApi.mjs && node scripts/buildCodexVoiceApi.mjs && node scripts/buildChapterVoiceApi.mjs && node scripts/buildReaderTranslationApi.mjs && node scripts/buildStorySparkApi.mjs && node scripts/buildMeaningFingerprintApi.mjs && node scripts/buildFamiliarLiveApi.mjs && node scripts/buildLibraryEconomyApi.mjs && node scripts/buildModelRouterApi.mjs",
     "preview": "vite preview",
     "build:package": "npm run build:package:sen && npm run build:package:library",

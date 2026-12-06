@@ -1,0 +1,259 @@
+/* The Timing Map player, phone first. The base rules are the 390px layout:
+   the scene's name and its revisions, the script, and a dock in the thumb's
+   reach. The 900px block only rearranges them, with the levels beside the
+   script. The host sets `--timing-stage-height` to the room it has; without
+   it the stage is one screen tall. */
+.timing-stage {
+  --stage-gold: #e2c46a;
+  --stage-glow: #7dd3ff;
+  --stage-ink: #03060c;
+  --stage-edge: rgba(255, 255, 255, 0.1);
+  --stage-dim: rgb(163 163 163);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "top" "main" "dock";
+  height: var(--timing-stage-height, 100dvh);
+  /* No minimum: the stage fits the real screen and never runs under a host's navigation. */
+  min-height: 0;
+  overflow: hidden;
+  overflow: clip;
+  color: rgb(229 229 229);
+  color-scheme: dark;
+  font-family: var(--font-sans, system-ui), sans-serif;
+  background:
+    radial-gradient(90% 40% at 50% 0%, color-mix(in srgb, var(--stage-glow) 14%, transparent) 0%, transparent 70%),
+    linear-gradient(180deg, rgba(7, 11, 20, 0.94) 0%, rgba(3, 6, 12, 0.97) 100%);
+}
+.timing-stage button { font: inherit; cursor: pointer; }
+.timing-stage button:disabled { cursor: default; }
+.timing-stage :focus-visible { outline: 2px solid var(--stage-glow); outline-offset: 2px; }
+.timing-stage h2, .timing-stage h3, .timing-stage p, .timing-stage ol, .timing-stage dl, .timing-stage dd { margin: 0; }
+.timing-stage ol { padding: 0; list-style: none; }
+
+/* Top: what is playing, and which build of it. */
+.timing-stage-top {
+  grid-area: top;
+  display: grid;
+  gap: 0.15rem;
+  padding: max(0.75rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) 0.5rem max(1rem, env(safe-area-inset-left));
+  text-align: center;
+}
+.timing-stage-kicker { font-family: var(--font-sc, inherit); font-size: 0.68rem; letter-spacing: 0.3em; text-transform: uppercase; color: var(--stage-gold); }
+.timing-stage-title { font-family: var(--font-serif, Georgia), serif; font-size: 1.35rem; font-weight: 500; line-height: 1.2; color: #fff; }
+.timing-stage-builds { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; align-items: center; gap: 0.5rem; margin-top: 0.35rem; }
+.timing-stage-build { min-width: 0; }
+.timing-stage-build-name { font-size: 0.85rem; font-weight: 600; color: #fff; }
+.timing-stage-build-name > span { font-weight: 400; color: var(--stage-dim); }
+.timing-stage-build-note { font-size: 0.76rem; line-height: 1.35; color: var(--stage-dim); text-wrap: balance; }
+
+.timing-stage-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(3, 6, 12, 0.55); color: rgb(229 229 229);
+}
+.timing-stage-icon:disabled { opacity: 0.35; }
+.timing-stage-icon:not(:disabled):hover, .timing-stage-icon[aria-expanded="true"] { border-color: color-mix(in srgb, var(--stage-gold) 60%, transparent); color: var(--stage-gold); }
+.timing-stage-pill {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 3.75rem; min-height: 2.75rem; padding: 0 0.9rem; border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(3, 6, 12, 0.55); color: rgb(229 229 229);
+  font-size: 0.9rem; font-variant-numeric: tabular-nums;
+}
+.timing-stage-pill:disabled { opacity: 0.4; }
+.timing-stage-pill:not(:disabled):hover { border-color: color-mix(in srgb, var(--stage-gold) 60%, transparent); }
+
+/* The script: one line each, the spoken one lit. It scrolls up and down; a sideways swipe changes the build. */
+.timing-stage-script {
+  grid-area: main;
+  position: relative;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  padding: 0.5rem max(0.5rem, env(safe-area-inset-right)) 1rem max(0.5rem, env(safe-area-inset-left));
+  /* Lines scroll away softly under the scene's name and the dock. */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 0.6rem, #000 calc(100% - 0.6rem), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 0.6rem, #000 calc(100% - 0.6rem), transparent 100%);
+  transition: opacity 0.2s ease;
+}
+.timing-stage-script[data-busy] { opacity: 0.55; }
+.timing-stage[data-sheet-open] .timing-stage-script { display: none; }
+.timing-stage-lines { display: grid; gap: 0.15rem; max-width: 40rem; margin: 0 auto; }
+.timing-stage-opening { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding: 0.35rem 0.85rem; font-size: 0.72rem; color: var(--stage-dim); }
+.timing-stage-line {
+  position: relative;
+  display: grid;
+  gap: 0.25rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.6rem 0.75rem 0.65rem 1rem;
+  border: 1px solid transparent;
+  border-radius: 0.9rem;
+  background: transparent;
+  color: rgb(163 163 163);
+  text-align: left;
+  transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+}
+.timing-stage-line::before {
+  content: ""; position: absolute; left: 0.35rem; top: 0.75rem; bottom: 0.75rem; width: 2px; border-radius: 2px;
+  background: transparent; transition: background 0.25s ease;
+}
+.timing-stage-line:hover { background: rgba(255, 255, 255, 0.04); }
+li[data-past] > .timing-stage-line { color: rgb(212 212 212); }
+li[data-current] > .timing-stage-line { color: #fff; border-color: color-mix(in srgb, var(--stage-gold) 34%, transparent); background: color-mix(in srgb, var(--stage-gold) 9%, transparent); }
+li[data-current] > .timing-stage-line::before { background: var(--stage-gold); }
+.timing-stage-line-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.55rem; font-size: 0.66rem; letter-spacing: 0.09em; text-transform: uppercase; color: var(--stage-dim); }
+.timing-stage-who[data-role="character"] { color: var(--stage-glow); }
+.timing-stage-when { font-family: var(--font-mono, ui-monospace), monospace; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.timing-stage-line-text { font-family: var(--font-serif, Georgia), serif; font-size: 1.05rem; line-height: 1.5; text-wrap: pretty; }
+.timing-stage-was { font-size: 0.78rem; line-height: 1.4; color: var(--stage-dim); }
+.timing-stage-line-sounds { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+
+.timing-stage-badge {
+  padding: 0.1rem 0.45rem; border-radius: 9999px; border: 1px solid; font-family: var(--font-mono, ui-monospace), monospace;
+  font-size: 0.66rem; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums;
+}
+.timing-stage-badge[data-change="moved"] { color: #a9dcff; border-color: rgba(125, 211, 255, 0.35); background: rgba(125, 211, 255, 0.08); }
+.timing-stage-badge[data-change="rewritten"] { color: #f4e5bd; border-color: rgba(226, 196, 106, 0.45); background: rgba(226, 196, 106, 0.1); font-family: inherit; }
+
+/* A sound, by its short label: gold for a one-off sound, blue for an atmosphere. */
+.timing-stage-chip {
+  display: inline-flex; align-items: center; padding: 0.15rem 0.55rem; border-radius: 9999px; border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 0.74rem; line-height: 1.3; letter-spacing: 0; text-transform: none; color: rgb(212 212 212); background: rgba(255, 255, 255, 0.04);
+}
+.timing-stage-chip[data-kind="moment"] { color: #f4e5bd; border-color: rgba(226, 196, 106, 0.4); background: rgba(226, 196, 106, 0.08); }
+.timing-stage-chip[data-kind="layer"] { color: #a9dcff; border-color: rgba(125, 211, 255, 0.35); background: rgba(125, 211, 255, 0.07); }
+.timing-stage-chip[data-live] { color: var(--stage-ink); border-color: transparent; background: linear-gradient(180deg, #f3dc94, var(--stage-gold)); font-weight: 600; animation: timing-stage-pop 0.18s ease-out; }
+@keyframes timing-stage-pop { from { opacity: 0; transform: translateY(4px) scale(0.96); } }
+
+.timing-stage-notice { display: grid; gap: 0.6rem; justify-items: center; max-width: 26rem; margin: 2rem auto; padding: 0 1rem; text-align: center; font-size: 0.9rem; line-height: 1.5; color: var(--stage-dim); }
+.timing-stage-notice h3 { font-family: var(--font-serif, Georgia), serif; font-size: 1.2rem; font-weight: 500; color: #fff; }
+
+/* Levels and the device check: over the script on a phone, beside it on a wide screen. */
+.timing-stage-side {
+  grid-area: main;
+  /* Positioned, so the mixer's own hidden inputs scroll with their rows and focus brings the right row into view. */
+  position: relative;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 0.25rem max(1rem, env(safe-area-inset-right)) 1rem max(1rem, env(safe-area-inset-left));
+}
+.timing-stage-side[hidden] { display: none; }
+.timing-stage-side h3 { margin-top: 1rem; font-family: var(--font-sc, inherit); font-size: 0.72rem; font-weight: 400; letter-spacing: 0.26em; text-transform: uppercase; color: var(--stage-gold); }
+.timing-stage-side-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 2.75rem; }
+.timing-stage-side-head h3 { margin-top: 0; }
+.timing-stage-help { margin: 0.35rem 0 0.75rem; font-size: 0.8rem; line-height: 1.45; color: var(--stage-dim); }
+.timing-stage-check { border: 1px solid var(--stage-edge); border-radius: 1rem; overflow: hidden; }
+.timing-stage-check > div { display: grid; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr); align-items: center; gap: 0.75rem; min-height: 2.75rem; padding: 0.45rem 0.85rem; }
+.timing-stage-check > div + div { border-top: 1px solid var(--stage-edge); }
+.timing-stage-check dt { font-size: 0.8rem; color: var(--stage-dim); }
+.timing-stage-check dd { font-size: 0.8rem; line-height: 1.35; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* The audio player's mixer view, in the stage's colours. It still owns every level. */
+.timing-stage-side .sap-reader-mixer {
+  --sap-reader-mixer-bg: rgba(255, 255, 255, 0.03);
+  --sap-reader-mixer-fg: rgb(229 229 229);
+  --sap-reader-mixer-muted: var(--stage-dim);
+  --sap-reader-mixer-border: var(--stage-edge);
+  --sap-reader-mixer-focus: var(--stage-glow);
+  --sap-reader-mixer-radius: 16px;
+  --sap-reader-mixer-padding: 14px;
+  --sap-reader-mixer-gap: 10px;
+  --sap-reader-mixer-font: 14px/1.5 var(--font-sans, system-ui), sans-serif;
+  --sh-accent: var(--stage-gold);
+  --sh-interactive-primary: var(--stage-gold);
+  --sh-interactive-primary-hover: #f3dc94;
+  --sh-progress-track: rgba(255, 255, 255, 0.14);
+  --sh-control-thumb: #fff;
+  --sh-control-thumb-border: rgba(3, 6, 12, 0.2);
+  --sh-text-primary: rgb(229 229 229);
+  --sh-text-muted: var(--stage-dim);
+  --sh-field-surface: rgba(255, 255, 255, 0.05);
+  --sh-field-border: var(--stage-edge);
+  --sh-focus-ring: var(--stage-glow);
+}
+.timing-stage-side .sap-reader-mixer__status:empty { display: none; }
+
+/* The dock: the sound's label as it plays, the place in the scene, and one play button. */
+.timing-stage-dock {
+  grid-area: dock;
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.4rem max(1rem, env(safe-area-inset-right)) max(0.6rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  border-top: 1px solid var(--stage-edge);
+  background: rgba(3, 6, 12, 0.72);
+  backdrop-filter: blur(10px);
+}
+.timing-stage-captions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4rem; min-height: 1.7rem; }
+.timing-stage-scrub { position: relative; display: grid; align-items: center; height: 2.75rem; }
+.timing-stage-ticks { position: absolute; inset: 0 0.625rem; pointer-events: none; }
+.timing-stage-ticks > span { position: absolute; top: 50%; width: 2px; height: 0.95rem; border-radius: 1px; translate: -50% -50%; background: var(--stage-gold); opacity: 0.85; }
+.timing-stage-ticks > span[data-kind="layer"] { background: var(--stage-glow); }
+.timing-stage-scrub input {
+  position: relative; width: 100%; height: 2.75rem; margin: 0; padding: 0; background: transparent; cursor: pointer;
+  -webkit-appearance: none; appearance: none; touch-action: none;
+}
+.timing-stage-scrub input:disabled { opacity: 0.4; cursor: default; }
+.timing-stage-scrub input::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 2px;
+  background: linear-gradient(90deg, var(--stage-gold) var(--timing-played, 0%), rgba(255, 255, 255, 0.16) var(--timing-played, 0%));
+}
+.timing-stage-scrub input::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.16); }
+.timing-stage-scrub input::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--stage-gold); }
+.timing-stage-scrub input::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 1.25rem; height: 1.25rem; margin-top: calc(2px - 0.625rem); border-radius: 9999px;
+  border: 2px solid var(--stage-ink); background: #fff; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+.timing-stage-scrub input::-moz-range-thumb { width: 1rem; height: 1rem; border-radius: 9999px; border: 2px solid var(--stage-ink); background: #fff; }
+.timing-stage-times { display: flex; justify-content: space-between; margin-top: -0.55rem; font-family: var(--font-mono, ui-monospace), monospace; font-size: 0.7rem; font-variant-numeric: tabular-nums; color: var(--stage-dim); }
+.timing-stage-transport { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0.75rem; }
+.timing-stage-speed { justify-self: start; }
+.timing-stage-levels { justify-self: end; }
+.timing-stage-play {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; width: 4rem; height: 4rem; padding: 0; border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--stage-gold) 80%, transparent); background: linear-gradient(180deg, #f3dc94, var(--stage-gold)); color: var(--stage-ink);
+  box-shadow: 0 0 22px rgba(226, 196, 106, 0.3);
+}
+.timing-stage-play:disabled { opacity: 0.45; box-shadow: none; }
+.timing-stage-play[data-waiting]::after { content: ""; position: absolute; inset: -5px; border-radius: 9999px; border: 2px solid transparent; border-top-color: var(--stage-gold); animation: timing-stage-wait 0.8s linear infinite; }
+@keyframes timing-stage-wait { to { rotate: 1turn; } }
+.timing-stage-status { min-height: 1.1rem; font-size: 0.72rem; line-height: 1.5; text-align: center; color: var(--stage-dim); }
+.timing-stage[data-trusted] .timing-stage-status { color: #b9e6c3; }
+.timing-stage[data-status="failed"] .timing-stage-status { color: #ffb4a8; }
+
+/* Wide screens: the levels and the check sit beside the script, always open. */
+@media (min-width: 900px) {
+  .timing-stage {
+    grid-template-columns: minmax(0, 1fr) minmax(19rem, 23rem);
+    grid-template-areas: "top top" "main side" "dock dock";
+  }
+  .timing-stage-top { padding-top: max(1rem, env(safe-area-inset-top)); }
+  .timing-stage-builds { max-width: 30rem; margin-inline: auto; width: 100%; }
+  .timing-stage-script { padding-inline: clamp(1rem, 4vw, 3rem); }
+  .timing-stage-side { grid-area: side; border-left: 1px solid var(--stage-edge); padding-top: 0.5rem; }
+  .timing-stage-side-close, .timing-stage-levels { display: none; }
+  .timing-stage-side-head { min-height: 0; }
+  .timing-stage-dock { justify-items: center; }
+  .timing-stage-dock > * { width: min(100%, 44rem); }
+}
+
+/* A short screen (a phone on its side): the scene's name gives its room to the script. */
+@media (max-height: 520px) {
+  .timing-stage-kicker { display: none; }
+  .timing-stage-title { font-size: 1.05rem; }
+  .timing-stage-build-note { display: none; }
+  .timing-stage-captions { min-height: 0; }
+  .timing-stage-play { width: 3.25rem; height: 3.25rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timing-stage-line, .timing-stage-line::before, .timing-stage-script { transition: none; }
+  .timing-stage-chip[data-live], .timing-stage-play[data-waiting]::after { animation: none; }
+}

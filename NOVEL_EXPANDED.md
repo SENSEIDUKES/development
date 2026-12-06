@@ -1447,6 +1447,16 @@ lists all plans, research, and archived reports.
   first-meeting setup; 5, quiet mode and hands-free listening; 6, pages handing it their content, and the Inbox; 7, the
   channel everywhere; 8, accessibility lenses; 9, the touch lens; 10, the rest of
   the media spot; 11, SEA's vocal director.
+- [SEIHouse Timing Map](./docs/plans/seihouse-timing-map.md), SENSEI's proposal
+  (2026-12-03): one audio file for a chapter or an episode, and a small map beside
+  it that says when each line, sound and change of atmosphere begins, so sounds
+  land on time and nobody writes a time. The first build's steps 1 and 2 are built
+  in the Workshop (2026-12-06): one real scene with two voices, a one-off sound
+  and an atmosphere change, and the same scene rebuilt with one line made longer.
+  Open: SENSEI's iPhone test, the full mix for exports, music, word timing, the
+  other exports, and which lane owns it. Listen in the app is unchanged, and
+  this document's rule against one long audio file of a chapter as the way audio
+  works stands until SENSEI changes it.
 - [Discover](./docs/plans/discover-page.md) lists the device's published stories.
   Workshop supplies samples. Open work includes a shared public catalogue and
   releases, Tracker, signals, community lists, credits pages, branch lineage,

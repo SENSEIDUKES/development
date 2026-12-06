@@ -493,6 +493,21 @@ export const workshopEntries: WorkshopEntry[] = [
     },
   },
   {
+    id: 'timing-map',
+    section: 'systems',
+    owner: 'deferred',
+    status: 'active',
+    title: 'Timing Map',
+    description: 'One audio file with every sound on time: a chapter’s voices joined into one file, and the SEIHouse Timing Map beside it that says when each line, one-off sound and atmosphere begins. Plays a real built scene (two voices, the sect gong, an atmosphere change) with its sounds live under your own levels, and the same scene rebuilt with one line made longer.',
+    category: 'other',
+    version: 'v1.0',
+    source: {
+      repository: 'SENSEIDUKES/development',
+      path: 'src/components/timing-map/; src/server/timing-map/',
+      lastCompared: 'Not applicable — DEV-native primitive',
+    },
+  },
+  {
     id: 'energy',
     section: 'systems',
     owner: 'library',

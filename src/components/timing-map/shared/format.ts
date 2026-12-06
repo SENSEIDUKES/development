@@ -1,0 +1,363 @@
+/**
+ * The SEIHouse Timing Map (`seihouse.timing/1`): the companion file that says
+ * when everything in one audio file happens. An episode builder is its only
+ * writer; a player reads it to fire live sounds, show captions, light the line
+ * being spoken and list sections.
+ *
+ * Times are whole milliseconds from the start of the decoded playback
+ * timeline: intentional leading silence counts, an encoder's delay and padding
+ * do not. Points use `atMs`, spans `startMs`/`endMs`, and every array is
+ * sorted by its start. Readers ignore fields and kinds they do not know;
+ * additions keep `/1`, a breaking change becomes `/2`.
+ */
+export const TIMING_MAP_FORMAT = 'seihouse.timing/1';
+const FORMAT_FAMILY = 'seihouse.timing/';
+/** The major version this code reads. */
+export const TIMING_MAP_MAJOR = 1;
+
+/** `baked` sounds are in the audio file; a player fires only `live` ones. */
+export type TimingRender = 'baked' | 'live';
+
+export interface TimingMapAudio {
+  /** The audio file this map belongs to, by name. A map never works with another file. */
+  file: string;
+  /** The file's fingerprint: SHA-256 of its bytes, in hex. */
+  sha256: string;
+  durationMs: number;
+  sampleRate: number;
+  codec: string;
+  bitrate: string;
+  /** What the file holds: `voice` (voices only; sounds stay live) or `full` (everything baked). */
+  mix: string;
+  loudness?: { lufs: number; truePeakDb: number };
+}
+
+export interface TimingMapSource {
+  app: string;
+  work: string;
+  unit: string;
+  language: string;
+}
+
+export interface TimingSpeaker {
+  id: string;
+  name: string;
+  voice?: string;
+}
+
+export interface TimingSection {
+  id: string;
+  kind: string;
+  title?: string;
+  startMs: number;
+  endMs: number;
+  /** Whether the section is listed in a table of contents. */
+  toc?: boolean;
+}
+
+/** Where a line or a change sits in the written text: a span of one block. */
+export interface TimingTextAnchor {
+  blockId: string;
+  start: number;
+  end: number;
+}
+
+export interface TimingLineClip {
+  /** The voice clip's content key (model, voice, hash of its words). */
+  key: string;
+  /** Where the builder put the clip's first sample. */
+  placedMs: number;
+  /** How long the clip is silent before its voice begins. */
+  leadInMs: number;
+}
+
+export interface TimingLine {
+  id: string;
+  section?: string;
+  speaker: string;
+  /** Lane 0 lines never overlap; a line spoken over another sits on lane 1 or higher. */
+  lane: number;
+  /** Where the voice begins. */
+  startMs: number;
+  /** Where the speech ends. */
+  endMs: number;
+  text: string;
+  anchor?: TimingTextAnchor;
+  clip?: TimingLineClip;
+}
+
+/** A one-off sound at a point. */
+export interface TimingMoment {
+  id: string;
+  kind: string;
+  atMs: number;
+  /** The line the moment hangs on. */
+  line?: string;
+  sound: string;
+  render: TimingRender;
+  caption?: string;
+  /** What a jump past the moment does. `skip` when absent. */
+  onSeek?: 'skip' | 'replay-if-close';
+  graceMs?: number;
+  /** How loud the sound plays, 0 to 1. Full when absent. */
+  volume?: number;
+}
+
+/** Music, an atmosphere or a song clip over a span. */
+export interface TimingLayer {
+  id: string;
+  kind: string;
+  startMs: number;
+  endMs: number;
+  /** The line the layer begins with. */
+  fromLine?: string;
+  /** The word the layer was placed on, when it has one. */
+  anchor?: TimingTextAnchor;
+  /** A layer placed mid-line begins with its line. */
+  snap?: 'line-start';
+  sound: string;
+  loop?: boolean;
+  /** Where in the sound playback begins. */
+  inMs?: number;
+  fadeInMs?: number;
+  fadeOutMs?: number;
+  duckUnderSpeech?: boolean;
+  render: TimingRender;
+  caption?: string;
+  nowPlaying?: { title: string; trackId?: string };
+}
+
+export interface TimingMap {
+  format: string;
+  id: string;
+  revision: number;
+  builtAt: string;
+  /** `sha256:` and the fingerprint of the running order the build resolved. */
+  builtFrom: string;
+  audio: TimingMapAudio;
+  source: TimingMapSource;
+  speakers: TimingSpeaker[];
+  sections: TimingSection[];
+  lines: TimingLine[];
+  moments: TimingMoment[];
+  layers: TimingLayer[];
+}
+
+export type TimingMapReading = { ok: true; map: TimingMap } | { ok: false; reason: string };
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isMs = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0;
+const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
+
+/**
+ * Reads a map a player was handed. It answers `ok: false` for another format
+ * or major version, and for a map whose times cannot be trusted (not whole
+ * milliseconds, a span that ends before it starts, an array out of order,
+ * lane 0 lines that overlap, a moment on a line the map does not hold).
+ */
+export function parseTimingMap(value: unknown): TimingMapReading {
+  const fail = (reason: string): TimingMapReading => ({ ok: false, reason });
+  if (!isRecord(value)) return fail('The map is not an object.');
+  const format = value.format;
+  if (typeof format !== 'string' || !format.startsWith(FORMAT_FAMILY)) return fail('This is not a SEIHouse Timing Map.');
+  if (Number(format.slice(FORMAT_FAMILY.length)) !== TIMING_MAP_MAJOR) return fail(`This player reads ${TIMING_MAP_FORMAT}; the map is ${format}.`);
+  if (!isText(value.id) || !Number.isInteger(value.revision) || (value.revision as number) < 1) return fail('The map has no id or revision.');
+  const audio = value.audio;
+  if (!isRecord(audio) || !isText(audio.file) || !isMs(audio.durationMs)) return fail('The map does not name its audio file.');
+  if (typeof audio.sha256 !== 'string') return fail('The map does not name its audio file.');
+  for (const key of ['speakers', 'sections', 'lines', 'moments', 'layers'] as const) {
+    if (!Array.isArray(value[key])) return fail(`The map has no ${key}.`);
+  }
+  const duration = audio.durationMs;
+  const span = (item: unknown): item is Record<string, unknown> & { startMs: number; endMs: number } =>
+    isRecord(item) && isText(item.id) && isMs(item.startMs) && isMs(item.endMs) && item.startMs <= item.endMs && item.endMs <= duration;
+  const sorted = (items: readonly Record<string, unknown>[], key: 'startMs' | 'atMs') =>
+    items.every((item, index) => index === 0 || (items[index - 1][key] as number) <= (item[key] as number));
+  const unique = (items: readonly Record<string, unknown>[]) => new Set(items.map(item => item.id)).size === items.length;
+
+  const sections = value.sections as unknown[];
+  if (!sections.every(span) || !sorted(sections as Record<string, unknown>[], 'startMs')) return fail('A section has no trustworthy times.');
+  const lines = value.lines as unknown[];
+  if (!lines.every(line => span(line) && Number.isInteger(line.lane) && (line.lane as number) >= 0 && typeof line.text === 'string' && isText(line.speaker))) {
+    return fail('A line has no trustworthy times.');
+  }
+  const typedLines = lines as unknown as TimingLine[];
+  if (!sorted(lines as Record<string, unknown>[], 'startMs') || !unique(lines as Record<string, unknown>[])) return fail('The lines are out of order.');
+  let laneZeroEnd = 0;
+  for (const line of typedLines) {
+    if (line.lane !== 0) continue;
+    if (line.startMs < laneZeroEnd) return fail(`Line ${line.id} overlaps the line before it on lane 0.`);
+    laneZeroEnd = line.endMs;
+  }
+  const lineIds = new Set(typedLines.map(line => line.id));
+  const moments = value.moments as unknown[];
+  const renders = (item: Record<string, unknown>) => item.render === 'baked' || item.render === 'live';
+  if (!moments.every(moment => isRecord(moment) && isText(moment.id) && isMs(moment.atMs) && moment.atMs <= duration && isText(moment.sound) && renders(moment)
+    && (moment.line === undefined || lineIds.has(moment.line as string)))) return fail('A moment has no trustworthy time.');
+  if (!sorted(moments as Record<string, unknown>[], 'atMs') || !unique(moments as Record<string, unknown>[])) return fail('The moments are out of order.');
+  const layers = value.layers as unknown[];
+  if (!layers.every(layer => span(layer) && isText(layer.sound) && renders(layer))) return fail('A layer has no trustworthy times.');
+  if (!sorted(layers as Record<string, unknown>[], 'startMs') || !unique(layers as Record<string, unknown>[])) return fail('The layers are out of order.');
+  return { ok: true, map: value as unknown as TimingMap };
+}
+
+/** The last line that has begun by `timeMs`, on any lane: a binary search over the lines. */
+function lastStartedIndex(lines: readonly TimingLine[], timeMs: number): number {
+  let low = 0;
+  let high = lines.length - 1;
+  let found = -1;
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+    if (lines[middle].startMs <= timeMs) { found = middle; low = middle + 1; } else high = middle - 1;
+  }
+  return found;
+}
+
+/** How far back from the last started line another line can still be speaking: overlaps are short. */
+const OVERLAP_SCAN = 8;
+
+/** The lines being spoken at `timeMs` (more than one only where lanes overlap), earliest first. */
+export function linesAt(map: Pick<TimingMap, 'lines'>, timeMs: number): TimingLine[] {
+  const last = lastStartedIndex(map.lines, timeMs);
+  const active: TimingLine[] = [];
+  for (let index = Math.max(0, last - OVERLAP_SCAN); index <= last; index += 1) {
+    if (timeMs < map.lines[index].endMs) active.push(map.lines[index]);
+  }
+  return active;
+}
+
+/**
+ * The line a reader's eye should be on at `timeMs`: the one being spoken, or,
+ * in the pause after a line, the line just spoken, so the highlight never
+ * blinks off between lines. Undefined before the first line begins.
+ */
+export function currentLine(map: Pick<TimingMap, 'lines'>, timeMs: number): TimingLine | undefined {
+  const speaking = linesAt(map, timeMs);
+  if (speaking.length) return speaking[speaking.length - 1];
+  const last = lastStartedIndex(map.lines, timeMs);
+  return last < 0 ? undefined : map.lines[last];
+}
+
+/** A place in the audio that survives a rebuild: a line and how far into it. */
+export interface TimingResumePoint {
+  lineId: string;
+  offsetMs: number;
+  /**
+   * The line's voice clip, and which of the lines spoken from that clip it is.
+   * A rebuild can rename a line it did not change (a Novel Expanded line's id
+   * holds its position in its paragraph, so an edit earlier in the paragraph
+   * moves it); its clip is still the same one, and finds it.
+   */
+  clip?: { key: string; nth: number };
+}
+
+const linesOfClip = (map: Pick<TimingMap, 'lines'>, key: string) => map.lines.filter(line => line.clip?.key === key);
+
+/** Where a listener is, as a line and an offset, so the place holds when the file is rebuilt. */
+export function resumePointAt(map: Pick<TimingMap, 'lines'>, timeMs: number): TimingResumePoint | undefined {
+  const line = currentLine(map, timeMs);
+  if (!line) return undefined;
+  const clip = line.clip ? { key: line.clip.key, nth: linesOfClip(map, line.clip.key).indexOf(line) } : undefined;
+  return { lineId: line.id, offsetMs: Math.max(0, Math.round(timeMs) - line.startMs), ...(clip ? { clip } : {}) };
+}
+
+/** A saved place in this map's time, or undefined when the map no longer holds its line. */
+export function resumeTime(map: Pick<TimingMap, 'lines' | 'audio'>, point: TimingResumePoint): number | undefined {
+  const line = map.lines.find(candidate => candidate.id === point.lineId && (!point.clip || !candidate.clip || candidate.clip.key === point.clip.key))
+    ?? (point.clip ? linesOfClip(map, point.clip.key)[point.clip.nth] : undefined);
+  if (!line) return undefined;
+  // Past the end of a line that got shorter, the place is the end of that line.
+  return Math.min(line.startMs + Math.max(0, point.offsetMs), Math.max(line.endMs, line.startMs), map.audio.durationMs);
+}
+
+/**
+ * Where a place in one build is in another build of the same thing. The line
+ * being spoken is found again by its id or its clip. When that line was
+ * rewritten, the place is the start of what follows the last line before it
+ * that both builds hold: the rewritten line is heard from its beginning.
+ */
+export function placeInRebuild(from: Pick<TimingMap, 'lines'>, to: Pick<TimingMap, 'lines' | 'audio'>, timeMs: number): number {
+  const point = resumePointAt(from, timeMs);
+  if (!point) return 0;
+  const same = resumeTime(to, point);
+  if (same !== undefined) return same;
+  const at = from.lines.findIndex(line => line.id === point.lineId);
+  for (let index = at - 1; index >= 0; index -= 1) {
+    const before = resumePointAt(from, from.lines[index].startMs);
+    const found = before && resumeTime(to, before);
+    if (found === undefined) continue;
+    const next = to.lines.find(line => line.startMs > found);
+    return next ? next.startMs : found;
+  }
+  return 0;
+}
+
+/** One caption: a spoken line, or the short label of a sound. */
+export interface TimingCaption {
+  id: string;
+  kind: 'line' | 'sound';
+  startMs: number;
+  endMs: number;
+  text: string;
+  speaker?: string;
+}
+
+/** How long a one-off sound's label stays up. */
+export const SOUND_CAPTION_MS = 2_000;
+
+/** The map as captions: every line, and a label for each sound that has one. */
+export function timingCaptions(map: TimingMap): TimingCaption[] {
+  const captions: TimingCaption[] = [
+    ...map.lines.map(line => ({ id: line.id, kind: 'line' as const, startMs: line.startMs, endMs: line.endMs, text: line.text, speaker: line.speaker })),
+    ...map.moments.filter(moment => moment.caption).map(moment => ({
+      id: moment.id, kind: 'sound' as const, startMs: moment.atMs, endMs: Math.min(map.audio.durationMs, moment.atMs + SOUND_CAPTION_MS), text: moment.caption!,
+    })),
+    ...map.layers.filter(layer => layer.caption).map(layer => ({
+      id: layer.id, kind: 'sound' as const, startMs: layer.startMs, endMs: Math.min(layer.endMs, layer.startMs + SOUND_CAPTION_MS), text: layer.caption!,
+    })),
+  ];
+  return captions.sort((left, right) => left.startMs - right.startMs);
+}
+
+/** The file names of one build: an immutable pair that carries its revision in both names. */
+export function timingPairNames(baseName: string, revision: number, extension = 'mp3'): { audio: string; map: string } {
+  const stem = `${baseName}.r${revision}`;
+  return { audio: `${stem}.${extension}`, map: `${stem}.timing.json` };
+}
+
+/** One line of a rebuild, against the build before it. */
+export interface TimingLineChange {
+  id: string;
+  speaker: string;
+  text: string;
+  /** Where the line began before, when the build before held the same words by the same speaker. */
+  wasMs?: number;
+  nowMs: number;
+  /** The words it replaced, for a line that was rewritten. */
+  wasText?: string;
+}
+
+/**
+ * What a rebuild did to each line: the same words by the same speaker are the
+ * same line (wherever its key moved to), and a line with no such match is the
+ * one that was rewritten.
+ */
+export function timingLineChanges(previous: Pick<TimingMap, 'lines'>, next: Pick<TimingMap, 'lines'>): TimingLineChange[] {
+  const same = (line: TimingLine) => `${line.speaker}\n${line.text}`;
+  const waiting = new Map<string, TimingLine[]>();
+  for (const line of previous.lines) waiting.set(same(line), [...(waiting.get(same(line)) ?? []), line]);
+  const changes = next.lines.map(line => {
+    const was = waiting.get(same(line))?.shift();
+    return { id: line.id, speaker: line.speaker, text: line.text, nowMs: line.startMs, ...(was ? { wasMs: was.startMs } : {}) } as TimingLineChange;
+  });
+  // What is left on each side, in order, pairs up as rewritten lines.
+  const dropped = previous.lines.filter(line => waiting.get(same(line))?.includes(line));
+  let index = 0;
+  for (const change of changes) {
+    if (change.wasMs !== undefined) continue;
+    const was = dropped[index];
+    index += 1;
+    if (was) { change.wasMs = was.startMs; change.wasText = was.text; }
+  }
+  return changes;
+}

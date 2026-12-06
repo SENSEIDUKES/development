@@ -47,7 +47,7 @@ const ACTIVE_GROUPS = {
   Pages: ['light-novels-home', 'library-shell', 'creator-space', 'world-space', 'story-seed', 'discover', 'reader-chamber', 'reader-codex', 'oauth', 'user-profile', 'celestial-store', 'user-shop'],
   Rewards: ['reward-loop', 'achievements', 'relics-gallery', 'familiar-training', 'dao-pillar', 'idle-cultivation'],
   Customization: ['familiar'],
-  Systems: ['novel-expanded-docs', 'library-help', 'harness-generation', 'writer-instructions', 'image-prompts', 'chapter-generation-manifestation', 'character-voice', 'provenance', 'energy'],
+  Systems: ['novel-expanded-docs', 'library-help', 'harness-generation', 'writer-instructions', 'image-prompts', 'chapter-generation-manifestation', 'character-voice', 'provenance', 'timing-map', 'energy'],
   Components: ['palette-materials', 'library-components', 'icons', 'highlight-engine', 'motion-picture', 'world-card', 'dao-insights', 'celestial-backdrop', 'card-workshop'],
 };
 
@@ -130,7 +130,7 @@ describe('WorkshopHome', () => {
       'reader-chamber': 'sen', 'reader-codex': 'sen', 'oauth': 'library', 'user-profile': 'library', 'dao-pillar': 'library', 'celestial-store': 'library', 'user-shop': 'library',
       'reward-loop': 'workshop', achievements: 'library', 'familiar-training': 'library',
       familiar: 'library', 'relics-gallery': 'library', 'idle-cultivation': 'library',
-      'harness-generation': 'sen', 'chapter-generation-manifestation': 'library', 'character-voice': 'sen', provenance: 'deferred', energy: 'library', 'model-router': 'deferred',
+      'harness-generation': 'sen', 'chapter-generation-manifestation': 'library', 'character-voice': 'sen', provenance: 'deferred', 'timing-map': 'deferred', energy: 'library', 'model-router': 'deferred',
       'highlight-engine': 'sen', 'motion-picture': 'sen', 'world-card': 'library', 'dao-insights': 'sen', 'celestial-backdrop': 'library-ui', 'card-workshop': 'workshop',
       'palette-materials': 'workshop', 'library-components': 'library-ui', icons: 'library-ui', 'novel-expanded-docs': 'workshop', 'library-help': 'library',
       'chapter-generation-flow': 'workshop', 'writer-instructions': 'workshop', 'image-prompts': 'workshop',

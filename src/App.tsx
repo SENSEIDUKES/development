@@ -82,6 +82,7 @@ const ProvenanceWorkspace = lazy(() =>
   import('./workshop/previews/provenance/ProvenanceWorkspace')
     .then(module => ({ default: module.ProvenanceWorkspace })),
 );
+const TimingMapWorkspace = lazy(() => import('./workshop/previews/timing-map/TimingMapWorkspace').then(module => ({ default: module.TimingMapWorkspace })));
 const ModelRouterWorkspace = lazy(() =>
   import('./workshop/previews/model-router/ModelRouterWorkspace')
     .then(module => ({ default: module.ModelRouterWorkspace })),
@@ -138,6 +139,7 @@ const previewRegistry: Record<string, ComponentType> = {
   'dao-insights': DaoInsightsWorkspace,
   'model-router': ModelRouterWorkspace,
   'provenance': ProvenanceWorkspace,
+  'timing-map': TimingMapWorkspace,
   'familiar': FamiliarWorkspace,
   'familiar-training': FamiliarTrainingWorkspace,
   'harness-generation': HarnessGenerationWorkspace,

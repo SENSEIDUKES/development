@@ -40,6 +40,7 @@
 | [CTE consequences](plans/cte-consequences.md) | Proposed | Design and open questions for the consequence layer. |
 | [Discover](plans/discover-page.md) | Active plan | Discover's catalogue, publication, and community features. |
 | [SEIHouse Front Desk](plans/front-desk-plan.md) | Active plan | Front Desk rollout, Familiar guides, and accessibility. |
+| [SEIHouse Timing Map](plans/seihouse-timing-map.md) | Active plan | One audio file with every sound on time: the map format, the episode builder, the player rules, and the first build. |
 | [The World at Chapter 0](plans/world-at-chapter-0.md) | Active plan | The opening world record and the follow-on CTE work. |
 | [World state pipeline](plans/world-state-pipeline.md) | Active plan | Codex entries from the Blueprint, Alter Fate, and arc boundaries. |
 
@@ -118,6 +119,7 @@
 | [R2 icon URLs](../src/components/sen-icons/URLS.md) | Reference | Hosted icon locations. |
 | [Sparks](../src/components/sparks/README.md) | Current | Sparks authoring surfaces and contracts. |
 | [Story Seed](../src/components/story-seed/README.md) | Current | Seed fields, tags, and Blueprint handoff. |
+| [Timing Map](../src/components/timing-map/README.md) | Current | The map format, episode builder, scheduler and player, and the Workshop scene. |
 | [User Profile](../src/components/user-profile/README.md) | Current | Cultivator Cave routes and profile behavior. |
 | [World Card](../src/components/world-card/README.md) | Current | Shared cards and their variants. |
 

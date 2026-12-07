@@ -149,4 +149,6 @@ KOKORO_SERVER_URL=… KOKORO_SERVER_TOKEN=… npm run build:timing-map-scene -- 
   build that is not the revision asked for is refused before anything is
   written. The plan now says what Pause does: the atmosphere keeps playing.
   Then the third review: a sound that began just before a slip of up to a
-  quarter of a second was found is no longer stopped and begun again.
+  quarter of a second was found is no longer stopped and begun again, and
+  neither is one that began before the player knew the narration had stopped
+  or was dragging, however far the audio clock had run on by then.

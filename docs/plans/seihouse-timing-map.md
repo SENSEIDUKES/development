@@ -231,6 +231,13 @@ sliders button beside Play); **Device check** is under them. Read:
   counted again: they can add up to more than the gongs heard.
 - **Output delay** and **Clock gap**: how far the phone's speakers and its two
   clocks are apart.
+- **Clock jumps**: how many times the player found the narration somewhere other
+  than where the audio clock had it, without being told. Left to play untouched,
+  it should stay at 0. The player allows for a phone that reports the
+  narration's place up to a third of a second stale. Simulated with the place
+  refreshed every 0.4 s, sounds came up to 50 ms late; every 0.5 s, the count
+  climbed and a few sounds were missed. A count that climbs on the phone is the
+  thing to report.
 - **Length**: the map's length against the length the phone reports. They should
   agree to a few hundredths of a second.
 
@@ -454,10 +461,13 @@ Built: rules 1 to 7 with the differences below, and desktop Chrome for rule 8.
 - Rule 3: the look-ahead is 120 ms, and longer when the speakers report a longer
   delay (Bluetooth) or the ticks come slowly. A sound is booked once: one that
   has begun, or has been handed to the speakers, is not booked again by a speed
-  change, a stall or a small slip between the two clocks. A slip is the
-  narration found a quarter of a second behind the audio clock, or less.
-  Further back, it went back without the player being told: the sounds ahead
-  of where it landed stop, and play again at their time.
+  change, a stall or a slip between the two clocks, however far the audio clock
+  ran on before the player knew the narration had stopped or fallen behind. A
+  slip is the narration found a quarter of a second behind the audio clock or
+  less, going by the freshest of the last readings of its place, or starting
+  again that close before the place a stall held it at. Further back, it went
+  back without the player being told: the sounds ahead of where it is stop,
+  and play again at their time.
 - Rule 4: a stall cancels the sounds that have not begun and lets one already
   sounding play out, as does the end of the file. A pause stops that one too.
   The atmosphere plays through a pause (decision 5).

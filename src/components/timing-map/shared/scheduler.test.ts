@@ -423,6 +423,62 @@ describe('the look-ahead scheduler', () => {
     expect(fast.booked[0].cancelled).toBe(false);
   });
 
+  it('does not replay a sound that began before it found the narration had stopped, or was dragging', () => {
+    const player = fakePlayer({ moments: [moment('gong', 1_300)], layers: [] });
+    player.play();
+    player.pass(1_000);
+    // The narration stops and the scheduler is not told. Each reading of its place is further behind the audio clock than the last, and the gong begins 300 ms on, before a run of readings shows the narration is behind.
+    player.state.playing = false;
+    player.pass(1_500);
+    expect(player.scheduler.clock.jumps).toBeGreaterThan(0);
+    // The gong is not stopped and not begun again: not while the narration stands, and not when it goes on and reaches it.
+    player.state.playing = true;
+    player.pass(600);
+    expect(player.booked).toHaveLength(1);
+    expect(player.booked[0].cancelled).toBe(false);
+
+    // The same when the narration only drags: it slows, stops and crawls, and is found 80 ms behind by the freshest of its readings while the newest is 247 ms behind. The gong began 85 ms before, for where the audio clock had the narration.
+    const dragging = fakePlayer({ moments: [moment('gong', 1_390)], layers: [] });
+    dragging.play();
+    dragging.pass(1_000);
+    for (const speed of [0.25, 0.25, 0.25, 0.25, 0.4, 0, 0, 0, 0, 0, 0.48, 0.48, 0.48, 0.48, 0.48, 0.48, 0.48, 0.48, 0.48]) {
+      dragging.state.media -= 0.025 * (1 - speed);
+      dragging.pass(25);
+    }
+    expect(dragging.scheduler.clock.jumps).toBe(1);
+    near(dragging.state.media, 1.143);
+    dragging.pass(600);
+    expect(dragging.booked).toHaveLength(1);
+    expect(dragging.booked[0].cancelled).toBe(false);
+  });
+
+  it('does not replay a sound that began before a stall was told, and plays it again when the narration starts from before it', () => {
+    const player = fakePlayer({ moments: [moment('gong', 1_180)], layers: [] });
+    player.play();
+    player.pass(1_000);
+    // The narration stops, and the scheduler is told 200 ms later. By then the gong has begun, for a place 180 ms ahead of where the narration stands.
+    player.state.playing = false;
+    player.pass(200);
+    player.scheduler.hold();
+    expect(player.live().map(booking => booking.id)).toEqual(['gong']);
+    player.pass(400);
+    // It goes on from where it stopped: the gong is not stopped, and not begun again when the narration reaches it.
+    player.play();
+    player.pass(600);
+    expect(player.booked).toHaveLength(1);
+    expect(player.booked[0].cancelled).toBe(false);
+
+    // Held again, the narration starts from a second back without a jump being told. The gong is ahead of it once more, and plays at its time.
+    player.state.playing = false;
+    player.scheduler.hold();
+    player.state.media -= 1;
+    player.play();
+    player.pass(600);
+    expect(player.booked[0].cancelled).toBe(true);
+    expect(player.live().map(booking => booking.id)).toEqual(['gong']);
+    near(player.live()[0].when, player.state.context + (1.18 - player.state.media), 0.002);
+  });
+
   it('plays a sound again after a jump back that lands just short of it', () => {
     const player = fakePlayer({ moments: [moment('gong', 1_000), moment('bell', 9_000)], layers: [] });
     player.play();

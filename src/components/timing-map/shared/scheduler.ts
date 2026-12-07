@@ -347,8 +347,8 @@ export class TimingScheduler {
     this.readings = [];
     const positionMs = media * 1000;
     const delayMs = this.outputDelayMs();
-    // A sound begun for a place well ahead of this one is from before a jump back: it stops, and plays again when the narration reaches it.
-    const reachMs = positionMs + (delayMs + DELAY_MARGIN_MS) * this.anchor.rate + this.timing.snapMs;
+    // Sounds were being begun for where the audio clock had the narration, `backMs` ahead of where it is. One begun for a place well ahead of that is from before a jump back: it stops, and plays again when the narration reaches it.
+    const reachMs = positionMs + backMs + (delayMs + DELAY_MARGIN_MS) * this.anchor.rate + this.timing.snapMs;
     // Found only a little behind, the narration slipped, and a sound that began for it within that reach has been heard. Found further back, it went back: any sound ahead of where it is now is due again, however near.
     const slipped = backMs <= this.timing.slipMs * this.anchor.rate;
     const fromMs = positionMs - this.timing.landingMs;

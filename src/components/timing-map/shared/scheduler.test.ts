@@ -395,6 +395,34 @@ describe('the look-ahead scheduler', () => {
     expect(player.booked[0].cancelled).toBe(false);
   });
 
+  it('does not replay a sound that began just before a slip of a fifth of a second was found', () => {
+    const player = fakePlayer({ moments: [moment('gong', 1_280)], layers: [] });
+    player.play();
+    player.pass(1_000);
+    // The narration falls 200 ms behind. By the time that is found, the audio clock has passed the gong, which began 20 ms ago, 180 ms ahead of where the narration is.
+    player.state.media -= 0.2;
+    player.pass(300);
+    expect(player.scheduler.clock.jumps).toBe(1);
+    near(player.state.media, 1.1);
+    player.pass(600);
+    // It is not stopped and begun again when the narration reaches it.
+    expect(player.booked).toHaveLength(1);
+    expect(player.booked[0].cancelled).toBe(false);
+
+    // At double speed the same fifth of a second is 400 ms of narration, and a sound begun that far ahead is kept as well.
+    const fast = fakePlayer({ moments: [moment('gong', 2_560)], layers: [] });
+    fast.state.rate = 2;
+    fast.play();
+    fast.pass(1_000);
+    fast.state.media -= 0.4;
+    fast.pass(300);
+    expect(fast.scheduler.clock.jumps).toBe(1);
+    near(fast.state.media, 2.2);
+    fast.pass(600);
+    expect(fast.booked).toHaveLength(1);
+    expect(fast.booked[0].cancelled).toBe(false);
+  });
+
   it('plays a sound again after a jump back that lands just short of it', () => {
     const player = fakePlayer({ moments: [moment('gong', 1_000), moment('bell', 9_000)], layers: [] });
     player.play();

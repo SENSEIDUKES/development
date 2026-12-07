@@ -215,6 +215,25 @@ describe('finding the place in a map', () => {
     expect(placeInRebuild(apart, cut, 54_200)).toBe(55_000);
   });
 
+  it('keeps a listener in the same words when what stood between two identical lines is dropped with one of them', () => {
+    type Line = TimingMap['lines'][number];
+    const spoken = (id: string, startMs: number, text: string, clip: string): Line =>
+      ({ id, speaker: 'narrator', lane: 0, startMs, endMs: startMs + 600, text, clip: { key: `kokoro-1/bm_lewis/${clip}`, placedMs: startMs - 50, leadInMs: 50 } });
+    const said = (id: string, startMs: number) => spoken(id, startMs, 'she said.', '5a1d');
+    // "she said." "Wait." "she said." "Go,"
+    const before = example();
+    before.lines.push(said('a', 50_000), spoken('x', 51_000, 'Wait.', '1c3e'), said('b', 52_000), spoken('z', 53_000, '“Go,”', '90b2'));
+    // "Wait." and one "she said." are gone. Nothing says whether the "she said." that is left was the first or the second.
+    const after = example();
+    after.lines.push(said('s', 50_000), spoken('z', 51_000, '“Go,”', '90b2'));
+    // A listener 200 ms into the second hears the rest of the same words and then "Go," as the old build would have played them. Sent on to "Go," instead, a listener whose line was the one kept would lose the rest of it.
+    expect(placeInRebuild(before, after, 52_200)).toBe(50_200);
+    // A listener in the first is in the one that is left as well.
+    expect(placeInRebuild(before, after, 50_200)).toBe(50_200);
+    // And one who was in "Wait.", which no line of the new build repeats, is at the start of what follows.
+    expect(placeInRebuild(before, after, 51_200)).toBe(51_000);
+  });
+
   it('keeps a listener\'s place in a build too long to compare line against line', () => {
     type Line = TimingMap['lines'][number];
     // 1,200 lines a second apart. Every tenth is the same "she said."; the rest are said once.

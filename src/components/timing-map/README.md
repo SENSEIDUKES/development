@@ -148,3 +148,5 @@ KOKORO_SERVER_URL=… KOKORO_SERVER_TOKEN=… npm run build:timing-map-scene -- 
   a failed audio load says so at once; a cue export is written as one set, and a
   build that is not the revision asked for is refused before anything is
   written. The plan now says what Pause does: the atmosphere keeps playing.
+  Then the third review: a sound that began just before a slip of up to a
+  quarter of a second was found is no longer stopped and begun again.

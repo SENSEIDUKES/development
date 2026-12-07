@@ -293,8 +293,9 @@ sliders button beside Play); **Device check** is under them. Read:
   identical line added or cut earlier in the chapter can put it on the wrong
   one. Saved places are not built yet. When they are, they need a line identity
   that does not move with the text, or the lines around the place saved with it.
-  When one of two identical lines side by side is dropped, nothing says which:
-  the listener stays in the one that is left, at the same point in its words.
+  When one of two identical lines is dropped, alone or with what stood between
+  them, nothing says which of the two went: the listener stays in the one that
+  is left, at the same point in its words, and hears the sentence out.
 - **Building needs ffmpeg**, which Vercel functions do not have. The voice server
   (Cloud Run), which already keeps the clips, is the natural home for a build
   service.
@@ -471,11 +472,13 @@ Built: rules 1 to 7 with the differences below, and desktop Chrome for rule 8.
   by pairing the two builds' lines in order (the same words by the same
   speaker) instead: the same place in the line when it is the same recording,
   the line's beginning when it was voiced again, and the start of what follows
-  the last line both builds hold when it was rewritten. A line dropped from
-  beside one with the very same words keeps its place in those words. Builds
-  too long to compare line against line (past about a thousand changed lines
-  on each side) are cut at the lines that are said only once, and each stretch
-  between them is paired in its turn.
+  the last line both builds hold when it was rewritten. A line that was dropped
+  keeps its place in the very same words when the nearest line both builds
+  hold, before it or after it, has them: side by side, or with what stood
+  between the two dropped as well. Builds too long to compare line against
+  line (past about a thousand changed lines on each side) are cut at the lines
+  that are said only once, and each stretch between them is paired in its
+  turn.
 
 ### Mapping from today's code
 

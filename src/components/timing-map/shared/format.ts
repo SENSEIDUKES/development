@@ -407,10 +407,13 @@ function pairLines(from: readonly TimingLine[], to: readonly TimingLine[]): Map<
  *
  * A line the pairing left out was rewritten or dropped. Rewritten, the place
  * is the start of what follows the last line before it that both builds hold:
- * the rewritten line is heard from its beginning. Dropped from beside a line
- * with the very same words, the place stays in those words: of two identical
- * lines side by side, the order cannot say which one a build dropped, and the
- * listener is in the same sentence either way.
+ * the rewritten line is heard from its beginning. Dropped, the place stays in
+ * the line's words when the nearest line both builds hold, before it or after
+ * it, has the very same words. The order cannot say which of two identical
+ * lines a build dropped, whether they stood side by side or what stood
+ * between them was dropped with one of them, and the listener goes on in the
+ * same sentence either way; sent on to what follows instead, a listener whose
+ * line was the one kept would lose the rest of it.
  */
 export function placeInRebuild(from: Pick<TimingMap, 'lines'>, to: Pick<TimingMap, 'lines' | 'audio'>, timeMs: number): number {
   const line = currentLine(from, timeMs);

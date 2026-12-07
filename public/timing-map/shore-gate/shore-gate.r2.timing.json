@@ -1,0 +1,226 @@
+{
+  "format": "seihouse.timing/1",
+  "id": "ne:workshop-timing-map:shore-gate:en:voice",
+  "revision": 2,
+  "builtAt": "2026-12-06T00:16:08.475Z",
+  "builtFrom": "sha256:22645a4c6f69be6d207e007c55ce189471b3125c186ea34a85429276db9a94a0",
+  "audio": {
+    "file": "shore-gate.r2.mp3",
+    "sha256": "8feba457899abe3f10885ca72542e0ebe202b630a90703e0b74e3fbb0e398e5d",
+    "durationMs": 21122,
+    "sampleRate": 48000,
+    "codec": "mp3",
+    "bitrate": "cbr-96k",
+    "mix": "voice",
+    "loudness": {
+      "lufs": -16,
+      "truePeakDb": -1.2
+    }
+  },
+  "source": {
+    "app": "novel-expanded",
+    "work": "workshop-timing-map",
+    "unit": "shore-gate",
+    "language": "en"
+  },
+  "speakers": [
+    {
+      "id": "narrator",
+      "name": "Narrator",
+      "voice": "kokoro:bm_lewis"
+    },
+    {
+      "id": "character:lin yue",
+      "name": "Lin Yue",
+      "voice": "kokoro:af_heart"
+    }
+  ],
+  "sections": [
+    {
+      "id": "shore-gate",
+      "kind": "chapter",
+      "title": "The Shore Gate",
+      "startMs": 0,
+      "endMs": 21122,
+      "toc": true
+    }
+  ],
+  "lines": [
+    {
+      "id": "title",
+      "section": "shore-gate",
+      "speaker": "narrator",
+      "lane": 0,
+      "startMs": 60,
+      "endMs": 1816,
+      "text": "Chapter 1. The Shore Gate",
+      "clip": {
+        "key": "kokoro-82m-v1.0-fp32/bm_lewis/03dcfd83f174a26fd142739e3f2ff1f0a426e2d8a5232add9c5343bbea099903",
+        "placedMs": 0,
+        "leadInMs": 60
+      }
+    },
+    {
+      "id": "c1-p1:0-108",
+      "section": "shore-gate",
+      "speaker": "narrator",
+      "lane": 0,
+      "startMs": 2716,
+      "endMs": 9088,
+      "text": "Lin Yue reached the shore gate as the last light failed over the water, three days later than she had sworn.",
+      "anchor": {
+        "blockId": "c1-p1",
+        "start": 0,
+        "end": 108
+      },
+      "clip": {
+        "key": "kokoro-82m-v1.0-fp32/bm_lewis/8066a4301a71866724d5477dfdb9e3e2da0c6787a9365bf0cc1379a59f47b81b",
+        "placedMs": 2656,
+        "leadInMs": 60
+      }
+    },
+    {
+      "id": "c1-p1:109-172",
+      "section": "shore-gate",
+      "speaker": "narrator",
+      "lane": 0,
+      "startMs": 9538,
+      "endMs": 13597,
+      "text": "The sect gong sounded once behind her, and the gate swung shut.",
+      "anchor": {
+        "blockId": "c1-p1",
+        "start": 109,
+        "end": 172
+      },
+      "clip": {
+        "key": "kokoro-82m-v1.0-fp32/bm_lewis/4d42fe115a134f7a7eb8a11a5ff832e480f541d82cfcb9e6f85ce870f29dd52e",
+        "placedMs": 9478,
+        "leadInMs": 60
+      }
+    },
+    {
+      "id": "c1-p2:0-29",
+      "section": "shore-gate",
+      "speaker": "character:lin yue",
+      "lane": 0,
+      "startMs": 14297,
+      "endMs": 15681,
+      "text": "“There is no going back now,”",
+      "anchor": {
+        "blockId": "c1-p2",
+        "start": 0,
+        "end": 29
+      },
+      "clip": {
+        "key": "kokoro-82m-v1.0-fp32/af_heart/54879f4eaa61ff448d6751162f11c18a5f8bb1f89f8f093dc358d00cebf88642",
+        "placedMs": 14237,
+        "leadInMs": 60
+      }
+    },
+    {
+      "id": "c1-p2:30-39",
+      "section": "shore-gate",
+      "speaker": "narrator",
+      "lane": 0,
+      "startMs": 15861,
+      "endMs": 16527,
+      "text": "she said.",
+      "anchor": {
+        "blockId": "c1-p2",
+        "start": 30,
+        "end": 39
+      },
+      "clip": {
+        "key": "kokoro-82m-v1.0-fp32/bm_lewis/cd0e3f65a033af5515e566a866565f9c16ae066ea7c7ad8a3cd4c71ea0d5ae83",
+        "placedMs": 15801,
+        "leadInMs": 60
+      }
+    },
+    {
+      "id": "c1-p3:0-22",
+      "section": "shore-gate",
+      "speaker": "narrator",
+      "lane": 0,
+      "startMs": 17227,
+      "endMs": 18596,
+      "text": "She turned to the sea.",
+      "anchor": {
+        "blockId": "c1-p3",
+        "start": 0,
+        "end": 22
+      },
+      "clip": {
+        "key": "kokoro-82m-v1.0-fp32/bm_lewis/230229b0cd6051911c4438cd79041544d7e58d11d521bc013862534334ea0a98",
+        "placedMs": 17167,
+        "leadInMs": 60
+      }
+    },
+    {
+      "id": "c1-p3:23-44",
+      "section": "shore-gate",
+      "speaker": "narrator",
+      "lane": 0,
+      "startMs": 19046,
+      "endMs": 20402,
+      "text": "The tide roared back.",
+      "anchor": {
+        "blockId": "c1-p3",
+        "start": 23,
+        "end": 44
+      },
+      "clip": {
+        "key": "kokoro-82m-v1.0-fp32/bm_lewis/91ab368262fdba5fcf3930091c6f914cd361196389b2c0e225a787bcaf2e5d30",
+        "placedMs": 18986,
+        "leadInMs": 60
+      }
+    }
+  ],
+  "moments": [
+    {
+      "id": "sound-cue:c1-p1:57-78",
+      "kind": "sound-cue",
+      "atMs": 9538,
+      "line": "c1-p1:109-172",
+      "sound": "cue:https://media.seihouse.org/SEN/AUDIO/CUE/Locations/Signatures/Sect_Gong_1.mp3",
+      "render": "live",
+      "caption": "[gong strikes]",
+      "onSeek": "skip",
+      "volume": 1
+    }
+  ],
+  "layers": [
+    {
+      "id": "atmosphere:opening",
+      "kind": "atmosphere",
+      "startMs": 0,
+      "endMs": 19046,
+      "sound": "atmosphere:sen-atmosphere-wind-strong-wind-2",
+      "loop": true,
+      "fadeInMs": 1500,
+      "fadeOutMs": 3000,
+      "duckUnderSpeech": true,
+      "render": "live",
+      "caption": "[strong wind]"
+    },
+    {
+      "id": "atmosphere-change:shore-gate",
+      "kind": "atmosphere",
+      "startMs": 19046,
+      "endMs": 21122,
+      "fromLine": "c1-p3:23-44",
+      "anchor": {
+        "blockId": "c1-p3",
+        "start": 32,
+        "end": 38
+      },
+      "snap": "line-start",
+      "sound": "atmosphere:sen-atmosphere-waves-strong-waves-1",
+      "loop": true,
+      "fadeInMs": 1500,
+      "fadeOutMs": 3000,
+      "duckUnderSpeech": true,
+      "render": "live",
+      "caption": "[strong waves]"
+    }
+  ]
+}

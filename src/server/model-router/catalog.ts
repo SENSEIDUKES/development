@@ -89,6 +89,8 @@ export const GENERATION_CONSUMERS: readonly GenerationConsumer[] = [
   { name: 'Chapter Voices', capability: 'tts', entry: 'src/server/audio/chapterVoice.ts', modelChoice: 'server-default' },
   // Kokoro on SEIHouse's own voice server (services/kokoro-voice); the voice server holds the model, not a provider key.
   { name: 'Kokoro Voices', capability: 'tts', entry: 'src/server/audio/kokoroVoice.ts', modelChoice: 'server-default' },
+  // Joins a chapter's kept Kokoro lines into one audio file and its Timing Map; a rebuild makes only the lines that changed.
+  { name: 'Timing Map Builder', capability: 'tts', entry: 'src/server/timing-map/kokoroClips.ts', modelChoice: 'server-default' },
   // A one-off trial of Qwen3-TTS as a foundation voice, run as a Cloud Run GPU job (services/qwen-voice-test).
   { name: 'Qwen Voice Trial', capability: 'tts', entry: 'services/qwen-voice-test/test.py', modelChoice: 'server-default' },
   { name: 'Familiar Live Talk', capability: 'live', entry: 'src/server/familiar-live/http.ts', modelChoice: 'router' },

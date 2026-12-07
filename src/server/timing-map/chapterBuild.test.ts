@@ -75,6 +75,21 @@ describe('the chapter build step', () => {
     expect(await buildChapterAudio(request('one, rewritten', { expectedRevision: 3 }))).toMatchObject({ status: 'published', build: { map: { revision: 3 } } });
   });
 
+  it('refuses a revision that is not the one asked for before it finishes a stopped build', async () => {
+    await buildChapterAudio(request('one'));
+    await buildChapterAudio(request('one, longer'));
+    // Revision 2 stopped before its cue export: the pointer is still on revision 1.
+    await rm(path.join(directory, sapCuesName('unit', 2)));
+    await writeFile(path.join(directory, timingPointerName('unit')), JSON.stringify({ revision: 1, audio: 'unit.r1.mp3', map: 'unit.r1.timing.json' }));
+    const before = await files();
+    // A caller that takes revision 1 for the newest: its build would be revision 3.
+    await expect(buildChapterAudio(request('one, rewritten', { expectedRevision: 1 }))).rejects.toThrow(/This build would be revision 3, not revision 1\. Nothing was built or published/);
+    // And one whose chapter is the stopped build's own: that is revision 2.
+    await expect(buildChapterAudio(request('one, longer', { expectedRevision: 1 }))).rejects.toThrow(/already published as revision 2, not revision 1\. Nothing was built or published/);
+    expect(await files()).toEqual(before);
+    expect(await pointer()).toMatchObject({ revision: 1 });
+  });
+
   it('replaces audio left by a build that stopped before its map was written', async () => {
     // Only the audio of revision 1 got out, and not this build's audio.
     await writeFile(path.join(directory, 'unit.r1.mp3'), new Uint8Array([1, 2, 3]));
@@ -105,6 +120,59 @@ describe('the chapter build step', () => {
     expect(await pointer()).toMatchObject({ revision: 3 });
   });
 
+  it('finishes a build that stopped just before the pointer without fetching a recording again', async () => {
+    await buildChapterAudio(request('one'));
+    await buildChapterAudio(request('one, longer'));
+    // Revision 2 is whole but for the pointer.
+    await writeFile(path.join(directory, timingPointerName('unit')), JSON.stringify({ revision: 1, audio: 'unit.r1.mp3', map: 'unit.r1.timing.json' }));
+    const cuesBefore = await readFile(path.join(directory, sapCuesName('unit', 2)));
+
+    const ports = fakeEpisodePorts();
+    const unreachable = async (): Promise<Uint8Array> => { throw new Error('The recording could not be fetched.'); };
+    expect(await buildChapterAudio(request('one, longer', { ports, fetchSound: unreachable }))).toMatchObject({ status: 'unchanged', map: { revision: 2 } });
+    expect(ports.encodes).toBe(0);
+    expect(await pointer()).toEqual({ revision: 2, audio: 'unit.r2.mp3', map: 'unit.r2.timing.json' });
+    expect((await readFile(path.join(directory, sapCuesName('unit', 2)))).equals(cuesBefore)).toBe(true);
+  });
+
+  it('writes a cue export that a stopped build left part-written again as one set', async () => {
+    const two: OrderMoment[] = [
+      { id: 'cue-a', kind: 'sound-cue', line: 'a', sound: cueSound('https://media.example/sounds/bell.mp3'), render: 'live' },
+      { id: 'cue-b', kind: 'sound-cue', line: 'b', sound: cueSound(GONG), render: 'live' },
+    ];
+    // The recordings as they are fetched: how long they are is set below.
+    let recorded = 'gong';
+    const fetchSound = async () => new Uint8Array(fakeClip(recorded, 'sound').buffer.slice(0));
+    const build = () => buildChapterAudio({ ...request('one', { fetchSound }), order: order('one', two) });
+    type Manifest = { assets: { spritePacks: { default: { src: string; clips: Record<string, { offset: number; duration: number }> } } } };
+    const manifestFile = () => path.join(directory, sapCuesName('unit', 1));
+    const sheetFile = () => path.join(directory, 'unit.r1.cues.mp3');
+    /** The manifest's clips fit the sheet that is there: the last one ends where the sheet does, less the silence after it. */
+    const expectOneMaking = async (clipSeconds: number) => {
+      const { clips } = (JSON.parse(await readFile(manifestFile(), 'utf8')) as Manifest).assets.spritePacks.default;
+      expect(Object.values(clips).map(clip => clip.duration)).toEqual([clipSeconds, clipSeconds]);
+      const sheetSeconds = (await readFile(sheetFile())).byteLength / Float32Array.BYTES_PER_ELEMENT / 48_000;
+      expect(sheetSeconds).toBeCloseTo(Math.max(...Object.values(clips).map(clip => clip.offset + clip.duration)) + 0.25, 6);
+    };
+    await build();
+    await expectOneMaking(0.66);
+
+    // As if the build had stopped after the sheet, before the manifest that names it. The recordings are longer by the time it is run again.
+    await rm(manifestFile());
+    await rm(path.join(directory, timingPointerName('unit')));
+    recorded = 'a much longer gong';
+    expect(await build()).toMatchObject({ status: 'unchanged', map: { revision: 1 } });
+    await expectOneMaking(1.22);
+    expect(await pointer()).toMatchObject({ revision: 1 });
+
+    // A manifest left without its sheet is not kept beside a sheet made later, either.
+    await rm(sheetFile());
+    await rm(path.join(directory, timingPointerName('unit')));
+    recorded = 'gong';
+    expect(await build()).toMatchObject({ status: 'unchanged', map: { revision: 1 } });
+    await expectOneMaking(0.66);
+  });
+
   it('never writes over a published revision, and never moves the pointer back', async () => {
     const first = await buildChapterAudio(request('one'));
     await buildChapterAudio(request('one, longer'));
@@ -112,8 +180,13 @@ describe('the chapter build step', () => {
     // Revision 1 handed to publishing again, as a build that was already published: nothing changes.
     expect(await publishTimingPair(directory, 'unit', first.build)).toBe('already-published');
     expect(await pointer()).toMatchObject({ revision: 2 });
+    // Nor do its other files, whatever comes with it this time.
+    const cuesBefore = await readFile(path.join(directory, sapCuesName('unit', 1)));
+    expect(await publishTimingPair(directory, 'unit', { ...first.build, extras: [{ name: sapCuesName('unit', 1), content: 'another making' }] })).toBe('already-published');
+    expect((await readFile(path.join(directory, sapCuesName('unit', 1)))).equals(cuesBefore)).toBe(true);
     // Another build under the same revision is refused.
-    const other = await buildChapterAudio({ ...request('something else'), directory: await mkdtemp(path.join(tmpdir(), 'timing-map-other-')) });
+    const elsewhere = await mkdtemp(path.join(tmpdir(), 'timing-map-other-'));
+    const other = await buildChapterAudio({ ...request('something else'), directory: elsewhere }).finally(() => rm(elsewhere, { recursive: true, force: true }));
     if (other.status !== 'published') throw new Error('not published');
     await expect(publishTimingPair(directory, 'unit', other.build)).rejects.toThrow(/never written over/);
   });

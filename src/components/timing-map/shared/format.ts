@@ -294,6 +294,46 @@ export function resumeTime(map: Pick<TimingMap, 'lines' | 'audio'>, point: Timin
 /** How much of two builds is compared line against line, as lines of one times lines of the other: far more than any edit changes. */
 const PAIRING_CELLS = 1_000_000;
 
+/** What makes two lines the same line to a listener: the same words by the same speaker. */
+const wordsOf = (line: TimingLine) => `${line.speaker}\n${line.text}`;
+const sameWords = (a: TimingLine, b: TimingLine) => a.speaker === b.speaker && a.text === b.text;
+
+/**
+ * For two stretches too long to compare line against line: the lines that are
+ * said once in each, which are surely the same line, as places in the two
+ * builds. Only the longest run of them that keeps its order in both is given;
+ * a line that moved is left out.
+ */
+function linesSaidOnce(from: readonly TimingLine[], fromStart: number, fromEnd: number, to: readonly TimingLine[], toStart: number, toEnd: number): [number, number][] {
+  // Where each line of the new stretch is, or -1 once it has been said twice.
+  const places = new Map<string, number>();
+  for (let index = toStart; index < toEnd; index += 1) places.set(wordsOf(to[index]), places.has(wordsOf(to[index])) ? -1 : index);
+  const said = new Map<string, number>();
+  for (let index = fromStart; index < fromEnd; index += 1) said.set(wordsOf(from[index]), (said.get(wordsOf(from[index])) ?? 0) + 1);
+  const once: [number, number][] = [];
+  for (let index = fromStart; index < fromEnd; index += 1) {
+    const place = places.get(wordsOf(from[index])) ?? -1;
+    if (place >= 0 && said.get(wordsOf(from[index])) === 1) once.push([index, place]);
+  }
+  // The longest run whose places in the new build rise as well. `ends[n]` is the run of n + 1 lines that ends earliest in the new build.
+  const ends: number[] = [];
+  const cameFrom = once.map(() => -1);
+  once.forEach(([, place], at) => {
+    let low = 0;
+    let high = ends.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (once[ends[middle]][1] < place) low = middle + 1;
+      else high = middle;
+    }
+    if (low > 0) cameFrom[at] = ends[low - 1];
+    ends[low] = at;
+  });
+  const run: [number, number][] = [];
+  for (let at = ends.length ? ends[ends.length - 1] : -1; at >= 0; at = cameFrom[at]) run.push(once[at]);
+  return run.reverse();
+}
+
 /**
  * Pairs the lines that two builds of the same thing both hold: the same words
  * by the same speaker, in the order they are spoken. Neither a line's id nor
@@ -303,45 +343,58 @@ const PAIRING_CELLS = 1_000_000;
  * can, in order.
  */
 function pairLines(from: readonly TimingLine[], to: readonly TimingLine[]): Map<TimingLine, TimingLine> {
-  const same = (a: TimingLine, b: TimingLine) => a.speaker === b.speaker && a.text === b.text;
   const pairs = new Map<TimingLine, TimingLine>();
-  // Most of a rebuild is unchanged: the lines both builds begin with, and end with, pair off as they stand.
-  let head = 0;
-  while (head < from.length && head < to.length && same(from[head], to[head])) {
-    pairs.set(from[head], to[head]);
-    head += 1;
-  }
-  let fromEnd = from.length;
-  let toEnd = to.length;
-  while (fromEnd > head && toEnd > head && same(from[fromEnd - 1], to[toEnd - 1])) {
-    fromEnd -= 1;
-    toEnd -= 1;
-    pairs.set(from[fromEnd], to[toEnd]);
-  }
-  // Between them, the longest run of lines that both hold, in order. Builds with too much between them to compare are left unpaired there.
-  const rows = fromEnd - head;
-  const columns = toEnd - head;
-  if (!rows || !columns || rows * columns > PAIRING_CELLS) return pairs;
-  const width = columns + 1;
-  const run = new Uint16Array((rows + 1) * width);
-  for (let row = rows - 1; row >= 0; row -= 1) {
-    for (let column = columns - 1; column >= 0; column -= 1) {
-      run[row * width + column] = same(from[head + row], to[head + column])
-        ? run[(row + 1) * width + column + 1] + 1
-        : Math.max(run[(row + 1) * width + column], run[row * width + column + 1]);
+  const pair = (fromStart: number, fromEnd: number, toStart: number, toEnd: number): void => {
+    // Most of a rebuild is unchanged: the lines both stretches begin with, and end with, pair off as they stand.
+    while (fromStart < fromEnd && toStart < toEnd && sameWords(from[fromStart], to[toStart])) {
+      pairs.set(from[fromStart], to[toStart]);
+      fromStart += 1;
+      toStart += 1;
     }
-  }
-  for (let row = 0, column = 0; row < rows && column < columns;) {
-    if (same(from[head + row], to[head + column])) {
-      pairs.set(from[head + row], to[head + column]);
-      row += 1;
-      column += 1;
-    } else if (run[(row + 1) * width + column] >= run[row * width + column + 1]) {
-      row += 1;
-    } else {
-      column += 1;
+    while (fromEnd > fromStart && toEnd > toStart && sameWords(from[fromEnd - 1], to[toEnd - 1])) {
+      fromEnd -= 1;
+      toEnd -= 1;
+      pairs.set(from[fromEnd], to[toEnd]);
     }
-  }
+    const rows = fromEnd - fromStart;
+    const columns = toEnd - toStart;
+    if (!rows || !columns) return;
+    if (rows * columns > PAIRING_CELLS) {
+      // Too much to compare line against line. The lines said once on each side cut it into shorter stretches, each paired in its turn. With no such line, the stretch is left unpaired.
+      let fromAt = fromStart;
+      let toAt = toStart;
+      for (const [fromLine, toLine] of linesSaidOnce(from, fromStart, fromEnd, to, toStart, toEnd)) {
+        pair(fromAt, fromLine, toAt, toLine);
+        pairs.set(from[fromLine], to[toLine]);
+        fromAt = fromLine + 1;
+        toAt = toLine + 1;
+      }
+      if (fromAt > fromStart) pair(fromAt, fromEnd, toAt, toEnd);
+      return;
+    }
+    // Between them, the longest run of lines that both hold, in order.
+    const width = columns + 1;
+    const run = new Uint16Array((rows + 1) * width);
+    for (let row = rows - 1; row >= 0; row -= 1) {
+      for (let column = columns - 1; column >= 0; column -= 1) {
+        run[row * width + column] = sameWords(from[fromStart + row], to[toStart + column])
+          ? run[(row + 1) * width + column + 1] + 1
+          : Math.max(run[(row + 1) * width + column], run[row * width + column + 1]);
+      }
+    }
+    for (let row = 0, column = 0; row < rows && column < columns;) {
+      if (sameWords(from[fromStart + row], to[toStart + column])) {
+        pairs.set(from[fromStart + row], to[toStart + column]);
+        row += 1;
+        column += 1;
+      } else if (run[(row + 1) * width + column] >= run[row * width + column + 1]) {
+        row += 1;
+      } else {
+        column += 1;
+      }
+    }
+  };
+  pair(0, from.length, 0, to.length);
   return pairs;
 }
 
@@ -350,26 +403,42 @@ function pairLines(from: readonly TimingLine[], to: readonly TimingLine[]): Map<
  * builds to hand, their lines are paired in order (`pairLines`), so the line
  * being spoken is found again whatever its id became, and among lines with the
  * very same words it is the right one. In the same voice, the place is the
- * same place in the line; in another voice, the line's beginning. When the
- * line was rewritten, the place is the start of what follows the last line
- * before it that both builds hold: the rewritten line is heard from its
- * beginning.
+ * same place in the line; in another voice, the line's beginning.
+ *
+ * A line the pairing left out was rewritten or dropped. Rewritten, the place
+ * is the start of what follows the last line before it that both builds hold:
+ * the rewritten line is heard from its beginning. Dropped from beside a line
+ * with the very same words, the place stays in those words: of two identical
+ * lines side by side, the order cannot say which one a build dropped, and the
+ * listener is in the same sentence either way.
  */
 export function placeInRebuild(from: Pick<TimingMap, 'lines'>, to: Pick<TimingMap, 'lines' | 'audio'>, timeMs: number): number {
   const line = currentLine(from, timeMs);
   const point = resumePointAt(from, timeMs);
   if (!line || !point) return 0;
   const pairs = pairLines(from.lines, to.lines);
-  const same = pairs.get(line);
   // How far into a line's speech only holds for the same recording of it; the pause after it holds for any.
-  if (same) return point.pauseMs || same.clip?.key === line.clip?.key ? timeOnLine(to, same, point) : same.startMs;
-  for (let index = from.lines.indexOf(line) - 1; index >= 0; index -= 1) {
-    const before = pairs.get(from.lines[index]);
-    if (!before) continue;
-    const next = to.lines.find(candidate => candidate.startMs > before.startMs);
-    return next ? next.startMs : before.startMs;
-  }
-  return 0;
+  const placeIn = (twin: TimingLine) => (point.pauseMs || twin.clip?.key === line.clip?.key ? timeOnLine(to, twin, point) : twin.startMs);
+  const same = pairs.get(line);
+  if (same) return placeIn(same);
+  // The nearest lines on either side that both builds hold, as the new build has them.
+  const at = from.lines.indexOf(line);
+  const held = (step: 1 | -1) => {
+    for (let index = at + step; index >= 0 && index < from.lines.length; index += step) {
+      const twin = pairs.get(from.lines[index]);
+      if (twin) return twin;
+    }
+    return undefined;
+  };
+  const before = held(-1);
+  const after = held(1);
+  // Nothing new stands between them: the line was dropped, not rewritten.
+  const dropped = (before ? to.lines.indexOf(before) + 1 : 0) === (after ? to.lines.indexOf(after) : to.lines.length);
+  const beside = dropped ? [before, after].find(twin => twin && sameWords(twin, line)) : undefined;
+  if (beside) return placeIn(beside);
+  if (!before) return 0;
+  const next = to.lines.find(candidate => candidate.startMs > before.startMs);
+  return next ? next.startMs : before.startMs;
 }
 
 /** One caption: a spoken line, or the short label of a sound. */
@@ -423,15 +492,14 @@ export interface TimingLineChange {
  * one that was rewritten.
  */
 export function timingLineChanges(previous: Pick<TimingMap, 'lines'>, next: Pick<TimingMap, 'lines'>): TimingLineChange[] {
-  const same = (line: TimingLine) => `${line.speaker}\n${line.text}`;
   const waiting = new Map<string, TimingLine[]>();
-  for (const line of previous.lines) waiting.set(same(line), [...(waiting.get(same(line)) ?? []), line]);
+  for (const line of previous.lines) waiting.set(wordsOf(line), [...(waiting.get(wordsOf(line)) ?? []), line]);
   const changes = next.lines.map(line => {
-    const was = waiting.get(same(line))?.shift();
+    const was = waiting.get(wordsOf(line))?.shift();
     return { id: line.id, speaker: line.speaker, text: line.text, nowMs: line.startMs, ...(was ? { wasMs: was.startMs } : {}) } as TimingLineChange;
   });
   // What is left on each side, in order, pairs up as rewritten lines.
-  const dropped = previous.lines.filter(line => waiting.get(same(line))?.includes(line));
+  const dropped = previous.lines.filter(line => waiting.get(wordsOf(line))?.includes(line));
   let index = 0;
   for (const change of changes) {
     if (change.wasMs !== undefined) continue;

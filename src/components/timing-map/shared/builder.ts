@@ -117,8 +117,11 @@ interface PlacedLine {
 
 async function setLoudness(mix: Float32Array, sampleRate: number, target: { lufs: number }, ceilingDb: number, ports: EpisodePorts): Promise<{ samples: Float32Array; gainDb: number; silent: boolean }> {
   const measured = await ports.measure(mix, sampleRate);
-  // Silence has no loudness to set.
-  if (!Number.isFinite(measured.lufs) || measured.lufs < -69) return { samples: mix, gainDb: 0, silent: true };
+  if (!Number.isFinite(measured.lufs) || measured.lufs < -69) {
+    // Under the bottom of the loudness scale. Only digital silence has no loudness to set; sound that quiet is no voice, and is not published as if it were silence.
+    if (mix.every(sample => sample === 0)) return { samples: mix, gainDb: 0, silent: true };
+    throw new Error('The voices are too quiet to set their loudness: together they measure under -70 LUFS.');
+  }
   let gainDb = target.lufs - measured.lufs;
   let samples = limitPeaks(applyGain(mix, dbToGain(gainDb)), sampleRate, ceilingDb);
   // Holding peaks down costs some loudness, and each step of gain buys back a little less; make it up, a few times at most.

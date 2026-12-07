@@ -77,7 +77,7 @@ describe('the Shore Gate scene build', () => {
 
   it('says the published pairs are out of step when they were built from another scene, and leaves them alone', async () => {
     await buildShoreGate(options());
-    // The pointer on revision 1 with no revision 2 beside it reads as a scene that only ever had one revision; a third pair nobody asked for does not.
+    // Revision 1 as if it had been published from a scene written differently.
     const map = JSON.parse(await readFile(path.join(directory, `${base}.r1.timing.json`), 'utf8')) as { builtFrom: string };
     await writeFile(path.join(directory, `${base}.r1.timing.json`), JSON.stringify({ ...map, builtFrom: 'another scene' }));
     const before = await files();

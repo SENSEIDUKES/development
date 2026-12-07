@@ -108,7 +108,9 @@ real phones, not a promise.
 - **Narration stalls while loading:** sounds booked and not yet begun are cancelled
   the moment the voice stops, then booked again when it starts. One that has
   already begun plays out, and is not played a second time.
-- **Pause:** every sound stops, booked or already sounding. Pause means silence.
+- **Pause:** the narration and every one-off sound stop, booked or already
+  sounding. The atmosphere keeps playing, as it does in the Reader when Listen
+  is paused (decision 5).
 - **Speed changes:** the map stays in normal-speed time and the player converts.
 - **Bookmarks:** the place is saved as a line plus a little extra, not a raw time,
   so after a rebuild the listener returns to the same sentence.
@@ -223,7 +225,10 @@ sliders button beside Play); **Device check** is under them. Read:
   recording had not loaded, or the phone's audio clock was not running. Missed
   sounds that appear only after locking the screen point at the phone stopping
   the page's timers, which is the thing to learn. Missed sounds with the screen
-  on point at the recording or the connection instead.
+  on point at the recording or the connection instead. The four numbers count
+  every time a sound was booked since the revision was opened, so a sound booked
+  again after a pause, a speed change or the phone's audio starting over is
+  counted again: they can add up to more than the gongs heard.
 - **Output delay** and **Clock gap**: how far the phone's speakers and its two
   clocks are apart.
 - **Length**: the map's length against the length the phone reports. They should
@@ -258,12 +263,20 @@ sliders button beside Play); **Device check** is under them. Read:
   plays through player 5.2.0, which fires a cue when it next reports its place:
   the cue is as late as that report is, with nothing booked ahead. After a jump
   back it keeps the later atmosphere. Its format has no way to stop an
-  atmosphere either, so one that ends before the file does, with no other
-  taking over, plays on to the end; the export names those (`unended`). Sounds
-  land on time only in a player that reads the map itself.
+  atmosphere either, and it holds one at a time: an atmosphere that ends before
+  the file does plays on to the end unless one that began after it has taken
+  over by then. The export names those (`unended`). Sounds land on time only in
+  a player that reads the map itself.
 - **A locked phone.** The narration keeps playing on the lock screen; one-off
   sounds depend on the page's timers, which a phone may stop. The player books
   what falls in the next 2.5 s as the page goes to the background.
+- **A sound gets one try.** The player books each one-off sound once, a little
+  before its time. If it cannot be booked then, because its recording is still
+  loading or the phone's audio clock has not started, it counts as missed, even
+  if it would have been ready by its time. It is tried again only when the
+  player starts over before the sound's time has passed: a play, a jump, a
+  speed change, or the audio clock starting. Step 3 shows whether a phone does
+  this; the fix would be to keep such a sound due until it is too late to play.
 - **The browser must honour the MP3's gapless header** for its clock to match the
   map. Chrome does. The Device check's Length row shows it on any device.
 - **Line ids move.** A Novel Expanded line's id holds its paragraph's number and
@@ -280,6 +293,8 @@ sliders button beside Play); **Device check** is under them. Read:
   identical line added or cut earlier in the chapter can put it on the wrong
   one. Saved places are not built yet. When they are, they need a line identity
   that does not move with the text, or the lines around the place saved with it.
+  When one of two identical lines side by side is dropped, nothing says which:
+  the listener stays in the one that is left, at the same point in its words.
 - **Building needs ffmpeg**, which Vercel functions do not have. The voice server
   (Cloud Run), which already keeps the clips, is the natural home for a build
   service.
@@ -309,6 +324,12 @@ sliders button beside Play); **Device check** is under them. Read:
    title. Listen to the scene and say whether it should breathe more or less.
 4. **A door slam.** One recording in the cue catalogue, then one record in the
    scene.
+5. **What Pause silences.** The proposal says a pause is the same as a stall,
+   which is about one-off sounds. Built: Pause stops the narration and any
+   one-off sound, and the atmosphere keeps playing, because it is the Reader's
+   own atmosphere and the Reader keeps it on while Listen is paused. If Pause
+   should mean silence, the player stops the atmosphere too and brings it back
+   on Play.
 
 ## The technical spec (for coding agents)
 
@@ -390,13 +411,20 @@ Built: steps 1 to 4 and 6 to 9. Step 5 and step 10 are open.
   very start of a file the builder cuts into the clip's own leading silence to
   do so, and refuses when the voice itself would begin before the file does.
 - Step 6: the builder refuses a file it cannot bring to the loudness asked for
-  under the peak asked for, rather than publish one that is off.
+  under the peak asked for, rather than publish one that is off. Only digital
+  silence is published without a loudness; voices too quiet to measure (under
+  −70 LUFS) are refused.
 - Step 9: the files are written in one order: audio, map, cue export, pointer. A
-  revision is published once its map is written. A build stopped before the
-  pointer moved is finished by the next build, which builds nothing again;
-  audio left without a map is replaced. The pointer only moves forward. A build
-  told which revision it must be refuses, before it makes anything, when it
-  would be another.
+  revision is published once its map is written, and finished once the pointer
+  has reached it. A build stopped before the pointer moved is finished by the
+  next build, which builds nothing again; audio left without a map is
+  replaced. The cue export is one set, its sheet of sounds written before the
+  manifest that names it: a set that is whole is left alone and no recording
+  is fetched for it, and a set left part-written is written again from the
+  start, so the two never come from different recordings. The pointer only
+  moves forward, and nothing of a revision it has reached is written again. A
+  build told which revision it must be refuses when it would be another,
+  before it makes, publishes or finishes anything.
 
 ### Player rules
 
@@ -425,9 +453,13 @@ Built: rules 1 to 7 with the differences below, and desktop Chrome for rule 8.
 - Rule 3: the look-ahead is 120 ms, and longer when the speakers report a longer
   delay (Bluetooth) or the ticks come slowly. A sound is booked once: one that
   has begun, or has been handed to the speakers, is not booked again by a speed
-  change, a stall or a small slip between the two clocks.
+  change, a stall or a small slip between the two clocks. A slip is the
+  narration found a quarter of a second behind the audio clock, or less.
+  Further back, it went back without the player being told: the sounds ahead
+  of where it landed stop, and play again at their time.
 - Rule 4: a stall cancels the sounds that have not begun and lets one already
   sounding play out, as does the end of the file. A pause stops that one too.
+  The atmosphere plays through a pause (decision 5).
 - Rule 5: an atmosphere's elapsed offset is not restored. After a jump, a changed
   atmosphere comes in with the 100 ms fade, not at the point it would have
   reached, and one that was already playing carries on.
@@ -439,7 +471,11 @@ Built: rules 1 to 7 with the differences below, and desktop Chrome for rule 8.
   by pairing the two builds' lines in order (the same words by the same
   speaker) instead: the same place in the line when it is the same recording,
   the line's beginning when it was voiced again, and the start of what follows
-  the last line both builds hold when it was rewritten.
+  the last line both builds hold when it was rewritten. A line dropped from
+  beside one with the very same words keeps its place in those words. Builds
+  too long to compare line against line (past about a thousand changed lines
+  on each side) are cut at the lines that are said only once, and each stretch
+  between them is paired in its turn.
 
 ### Mapping from today's code
 

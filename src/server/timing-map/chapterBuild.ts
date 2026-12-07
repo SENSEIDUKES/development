@@ -5,7 +5,7 @@ import { exportSapCues, type SapSpritePack } from '../../components/timing-map/s
 import type { TimingMap } from '../../components/timing-map/shared/format';
 import { CHAPTER_PACING } from '../../components/timing-map/development/chapterRunningOrder';
 import { atmosphereSoundId, cueSoundAddress } from '../../components/timing-map/development/soundNames';
-import { finishTimingPublication, publishTimingPair, readCurrentTimingMap, readPublishedTimingMap } from './publishPair';
+import { finishTimingPublication, publishTimingPair, readPublishedTimingMaps, timingFilesAreThere, type TimingExtraFile } from './publishPair';
 
 /**
  * The chapter build step: a chapter's running order in, its audio file and
@@ -17,9 +17,10 @@ import { finishTimingPublication, publishTimingPair, readCurrentTimingMap, readP
  * It also writes the map out in the shared player's current cue format
  * (`sap-cues/1`), beside the pair.
  *
- * A build that was stopped after its pair was written, before its cue export
- * or the pointer, is finished first (`finishStoppedBuilds`): the pointer is
- * caught up with what is already published before anything is decided.
+ * What is published is read first, and nothing is written until the build is
+ * accepted. A build that was stopped after its pair was written, before its
+ * cue export or the pointer, counts as published: it is the build before this
+ * one, and it is finished (`finishStoppedBuilds`) before this one is made.
  */
 export interface ChapterBuildRequest {
   order: RunningOrder;
@@ -31,7 +32,11 @@ export interface ChapterBuildRequest {
   /** Fetches a live sound's recording by its address, to learn its length for the cue export. */
   fetchSound?(address: string): Promise<Uint8Array>;
   builtAt?: string;
-  /** The revision this build has to be. One that would come out as any other is refused before anything is made or published. */
+  /**
+   * The revision this chapter has to be published as: the next one, or the
+   * newest one when the chapter has not changed. Any other is refused before
+   * anything is made, published or finished.
+   */
   expectedRevision?: number;
 }
 
@@ -46,10 +51,11 @@ export type ChapterBuildResult =
     cueExportMissing: string[]; cueExportUnended: string[];
   };
 
-/** The build would not be the revision its caller expects: the published pairs are not where the caller thinks they are. */
+/** The chapter would not be the revision its caller expects: the published pairs are not where the caller thinks they are. */
 export class TimingRevisionMismatch extends Error {
-  constructor(readonly expected: number, readonly next: number) {
-    super(`This build would be revision ${next}, not revision ${expected}. Nothing was built or published.`);
+  /** `next` is the revision the chapter would be built as, or the one it is `published` as already. */
+  constructor(readonly expected: number, readonly next: number, published = false) {
+    super(`${published ? `This chapter is already published as revision ${next}` : `This build would be revision ${next}`}, not revision ${expected}. Nothing was built or published.`);
     this.name = 'TimingRevisionMismatch';
   }
 }
@@ -68,14 +74,26 @@ function clipName(address: string, taken: Set<string>): string {
   return name;
 }
 
+/** The recordings a map's live one-off sounds play, once each. */
+const cueRecordings = (map: TimingMap) => [...new Set(map.moments.filter(moment => moment.render === 'live').map(moment => moment.sound))]
+  .flatMap(sound => { const address = cueSoundAddress(sound); return address ? [{ sound, address }] : []; });
+
+/**
+ * The files of a map's cue export, in the order they are written: the sheet,
+ * when its one-off sounds need one, then the manifest that names it.
+ */
+function cueExportNames(map: TimingMap, request: PublishedChapter): string[] {
+  const sheet = request.fetchSound && cueRecordings(map).length > 1;
+  return [...(sheet ? [cueSpriteName(request.baseName, map.revision)] : []), sapCuesName(request.baseName, map.revision)];
+}
+
 /**
  * The pack the shared player plays one-off sounds from. One sound is played
  * from its own recording; several are joined into one sheet, because the
  * player loads a single file.
  */
 async function cueSprites(map: TimingMap, request: PublishedChapter, revision: number): Promise<{ sprites?: { pack: SapSpritePack; clipOf: Record<string, string> }; sheet?: { name: string; audio: Uint8Array } }> {
-  const sounds = [...new Set(map.moments.filter(moment => moment.render === 'live').map(moment => moment.sound))]
-    .flatMap(sound => { const address = cueSoundAddress(sound); return address ? [{ sound, address }] : []; });
+  const sounds = cueRecordings(map);
   if (!sounds.length || !request.fetchSound) return {};
   const taken = new Set<string>();
   const decoded = await Promise.all(sounds.map(async ({ sound, address }) => ({
@@ -102,36 +120,37 @@ async function cueSprites(map: TimingMap, request: PublishedChapter, revision: n
   return { sprites: { pack: { src: name, clips }, clipOf }, sheet: { name, audio: (await request.ports.encode(sheet, TIMING_SAMPLE_RATE)).audio } };
 }
 
-/** A map in the shared player's cue format, with the files that go out beside its pair. */
+/** A map in the shared player's cue format, with the files that go out beside its pair: one set, made together from the same recordings. */
 async function cueFiles(map: TimingMap, request: PublishedChapter) {
   const { sprites, sheet } = await cueSprites(map, request, map.revision);
   const exported = exportSapCues(map, { ...(sprites ? { sprites } : {}), profileOf: layer => atmosphereSoundId(layer.sound) ?? layer.sound });
   const name = sapCuesName(request.baseName, map.revision);
-  const extras: Record<string, Uint8Array | string> = { [name]: `${JSON.stringify(exported.manifest, null, 2)}\n`, ...(sheet ? { [sheet.name]: sheet.audio } : {}) };
+  // The manifest names the sheet, so it is written after it: a manifest that is there always has its sheet.
+  const extras: TimingExtraFile[] = [...(sheet ? [{ name: sheet.name, content: sheet.audio }] : []), { name, content: `${JSON.stringify(exported.manifest, null, 2)}\n` }];
   return { name, extras, missing: exported.missing, unended: exported.unended };
 }
 
 /**
- * The newest published map, after finishing what a stopped build left. A
- * revision past the pointer was published by a build that stopped before it
- * finished: its cue export and the pointer are written, and it is the newest.
- * Nothing is voiced or mixed for it.
+ * Finishes what stopped builds left. A revision past the pointer was published
+ * by a build that stopped before it finished: its cue export and the pointer
+ * are written. Nothing is voiced or mixed for it, and a cue export that is
+ * already whole needs no recording fetched: only the pointer is still to come.
  */
-export async function finishStoppedBuilds(chapter: PublishedChapter): Promise<TimingMap | undefined> {
-  let newest = await readCurrentTimingMap(chapter.directory, chapter.baseName);
-  for (;;) {
-    const left = await readPublishedTimingMap(chapter.directory, chapter.baseName, (newest?.revision ?? 0) + 1);
-    if (!left) return newest;
-    await finishTimingPublication(chapter.directory, chapter.baseName, left, (await cueFiles(left, chapter)).extras);
-    newest = left;
+async function finishStoppedBuilds(chapter: PublishedChapter, stopped: readonly TimingMap[]): Promise<void> {
+  for (const left of stopped) {
+    const whole = await timingFilesAreThere(chapter.directory, cueExportNames(left, chapter));
+    await finishTimingPublication(chapter.directory, chapter.baseName, left, whole ? [] : (await cueFiles(left, chapter)).extras);
   }
 }
 
 export async function buildChapterAudio(request: ChapterBuildRequest): Promise<ChapterBuildResult> {
-  const previous = await finishStoppedBuilds(request);
-  if (previous && previous.builtFrom === await runningOrderFingerprint(request.order)) return { status: 'unchanged', map: previous };
-  const revision = (previous?.revision ?? 0) + 1;
-  if (request.expectedRevision !== undefined && revision !== request.expectedRevision) throw new TimingRevisionMismatch(request.expectedRevision, revision);
+  const { stopped, newest: previous } = await readPublishedTimingMaps(request.directory, request.baseName);
+  const unchanged = previous !== undefined && previous.builtFrom === await runningOrderFingerprint(request.order);
+  const revision = (previous?.revision ?? 0) + (unchanged ? 0 : 1);
+  // Refused here, nothing has been written: a stopped build is finished only for a build that is accepted.
+  if (request.expectedRevision !== undefined && revision !== request.expectedRevision) throw new TimingRevisionMismatch(request.expectedRevision, revision, unchanged);
+  await finishStoppedBuilds(request, stopped);
+  if (unchanged) return { status: 'unchanged', map: previous };
   const build = await buildEpisode(request.order, {
     baseName: request.baseName,
     revision,

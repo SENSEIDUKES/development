@@ -395,6 +395,37 @@ describe('the look-ahead scheduler', () => {
     expect(player.booked[0].cancelled).toBe(false);
   });
 
+  it('plays a sound again after a jump back that lands just short of it', () => {
+    const player = fakePlayer({ moments: [moment('gong', 1_000), moment('bell', 9_000)], layers: [] });
+    player.play();
+    player.pass(1_100);
+    expect(player.live().map(booking => booking.id)).toEqual(['gong']);
+    // Back half a second without the scheduler being told. By the time it is found, the narration is within a tick's reach of the gong again.
+    player.state.media = 0.6;
+    player.pass(350);
+    expect(player.scheduler.clock.jumps).toBe(1);
+    expect(player.state.media).toBeGreaterThan(0.9);
+    expect(player.state.media).toBeLessThan(1);
+    // The gong heard before the jump stops, and the gong is due again at its own time.
+    expect(player.booked[0].cancelled).toBe(true);
+    expect(player.live().map(booking => booking.id)).toEqual(['gong']);
+    near(player.live()[0].when, player.state.context + (1 - player.state.media), 0.002);
+    player.pass(500);
+    expect(player.live()).toHaveLength(1);
+  });
+
+  it('leaves a sound that is behind the narration alone when it jumps back, however far', () => {
+    const player = fakePlayer({ moments: [moment('gong', 1_000), moment('bell', 9_000)], layers: [] });
+    player.play();
+    player.pass(3_000);
+    // Back a second and a half, and still past the gong: it is not stopped and not played again.
+    player.state.media = 1.5;
+    player.pass(1_000);
+    expect(player.scheduler.clock.jumps).toBe(1);
+    expect(player.booked).toHaveLength(1);
+    expect(player.booked[0].cancelled).toBe(false);
+  });
+
   it('ends a layer that ends with the file when narration reaches the end', () => {
     const player = fakePlayer({ moments: [], layers: [layer('wind', 0, 2_000)] });
     player.play();

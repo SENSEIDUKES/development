@@ -119,6 +119,20 @@ describe('a Timing Map as the shared player\'s cue manifest', () => {
     expect(exportSapCues(under, { sprites, profileOf }).unended).toEqual([]);
   });
 
+  it('lists a layer that begins and ends inside another: the player holds one atmosphere, and nothing brings the first back', () => {
+    // The wind runs the whole file; the surf comes in over it and stops ten seconds before the end.
+    const inside: TimingMap = { ...map, layers: [{ ...map.layers[0], endMs: 60_000 }, { ...map.layers[1], endMs: 50_000 }] };
+    const exported = exportSapCues(inside, { sprites, profileOf });
+    expect(exported.unended).toEqual(['atmosphere:change']);
+    // In the player the surf took the wind's place, and it is still the atmosphere at the end of the file.
+    const player = playerRuntime(exported.manifest);
+    player.playTo(60);
+    expect(player.ambience.map(change => change.profile)).toEqual(['wind-01', 'surf-02']);
+    // Two layers that begin together: the one whose cue comes second holds the atmosphere, so its end is the one that cannot be said.
+    const together: TimingMap = { ...map, layers: [{ ...map.layers[0], endMs: 60_000 }, { ...map.layers[1], startMs: 0, endMs: 30_000 }] };
+    expect(exportSapCues(together, { sprites, profileOf }).unended).toEqual(['atmosphere:change']);
+  });
+
   it('lists a one-off sound no clip holds instead of exporting a cue that cannot play', () => {
     const { manifest, missing } = exportSapCues(map, { profileOf });
     expect(missing).toEqual(['cue:door-slam-03']);

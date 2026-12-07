@@ -56,15 +56,17 @@ export async function loadTimingPair(address: TimingPairAddress, options: { fetc
   const fetchFile = options.fetch ?? fetch;
   // A request that never reaches its file fails in the browser's own words; the listener is told what happened instead.
   const unreached = () => undefined;
-  const [audioResponse, mapResponse] = await Promise.all([
-    fetchFile(address.audio, { signal: options.signal }).catch(unreached),
-    fetchFile(address.map, { signal: options.signal }).catch(unreached),
-  ]);
-  if (!audioResponse) throw new Error(AUDIO_UNREACHED);
-  if (!audioResponse.ok) throw new Error(`The audio file could not be loaded (${audioResponse.status}).`);
-  const bytes = await audioResponse.arrayBuffer().catch(unreached);
-  if (!bytes) throw new Error(AUDIO_UNREACHED);
-  const audio = new Blob([bytes], { type: audioResponse.headers.get('content-type')?.split(';')[0] || 'audio/mpeg' });
+  const audioFile = async () => {
+    const response = await fetchFile(address.audio, { signal: options.signal }).catch(unreached);
+    if (!response) throw new Error(AUDIO_UNREACHED);
+    if (!response.ok) throw new Error(`The audio file could not be loaded (${response.status}).`);
+    const bytes = await response.arrayBuffer().catch(unreached);
+    if (!bytes) throw new Error(AUDIO_UNREACHED);
+    return { bytes, type: response.headers.get('content-type')?.split(';')[0] || 'audio/mpeg' };
+  };
+  // Without its audio there is no pair. That failure is told at once: a map request still on its way is not waited for.
+  const [{ bytes, type }, mapResponse] = await Promise.all([audioFile(), fetchFile(address.map, { signal: options.signal }).catch(unreached)]);
+  const audio = new Blob([bytes], { type });
   const loaded = (check: TimingPairCheck, map?: TimingMap): LoadedTimingPair => ({ address, audio, ...(map ? { map } : {}), check });
   if (!mapResponse?.ok) return loaded({ ok: false, why: 'no-map', detail: 'The Timing Map could not be loaded.' });
   let value: unknown;

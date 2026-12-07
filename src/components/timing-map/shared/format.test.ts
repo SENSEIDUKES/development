@@ -186,6 +186,60 @@ describe('finding the place in a map', () => {
     expect(placeInRebuild(before, cut, 50_200)).toBe(53_000);
   });
 
+  it('keeps a listener in the same words when one of two identical lines side by side is dropped', () => {
+    type Line = TimingMap['lines'][number];
+    const said = (id: string, startMs: number): Line =>
+      ({ id, speaker: 'narrator', lane: 0, startMs, endMs: startMs + 600, text: 'she said.', clip: { key: 'kokoro-1/bm_lewis/5a1d', placedMs: startMs - 50, leadInMs: 50 } });
+    const go = (id: string, startMs: number): Line =>
+      ({ id, speaker: 'narrator', lane: 0, startMs, endMs: startMs + 400, text: '“Go,”', clip: { key: 'kokoro-1/bm_lewis/90b2', placedMs: startMs - 50, leadInMs: 50 } });
+    const before = example();
+    before.lines.push(said('a', 50_000), said('b', 52_000), go('z', 55_000));
+    // One "she said." is gone. The order of the lines cannot say which, and pairs the first with the one that is left.
+    const after = example();
+    after.lines.push(said('b', 50_000), go('z', 53_000));
+    // A listener in either is 200 ms into the one that is left, not thrown on to the next line.
+    expect(placeInRebuild(before, after, 50_200)).toBe(50_200);
+    expect(placeInRebuild(before, after, 52_200)).toBe(50_200);
+    // And one in the pause after the second is in the pause after it.
+    expect(placeInRebuild(before, after, 52_700)).toBe(50_700);
+
+    // Rewritten instead of dropped, the new words stand in its place and are heard from their start.
+    const rewritten = example();
+    rewritten.lines.push(said('a', 50_000), { ...said('b', 52_000), text: 'she whispered.', clip: { key: 'kokoro-1/bm_lewis/77aa', placedMs: 51_950, leadInMs: 50 } }, go('z', 55_000));
+    expect(placeInRebuild(before, rewritten, 52_200)).toBe(52_000);
+    // Dropped from between other words, the place is the start of what follows, as before.
+    const apart = example();
+    apart.lines.push(said('a', 50_000), go('y', 52_000), said('b', 54_000), go('z', 57_000));
+    const cut = example();
+    cut.lines.push(said('a', 50_000), go('y', 52_000), go('z', 55_000));
+    expect(placeInRebuild(apart, cut, 54_200)).toBe(55_000);
+  });
+
+  it('keeps a listener\'s place in a build too long to compare line against line', () => {
+    type Line = TimingMap['lines'][number];
+    // 1,200 lines a second apart. Every tenth is the same "she said."; the rest are said once.
+    const spoken = (index: number, startMs: number, text = index % 10 === 9 ? 'she said.' : `Sentence ${index}.`): Line =>
+      ({ id: `line-${startMs}`, speaker: 'narrator', lane: 0, startMs, endMs: startMs + 600, text, clip: { key: `kokoro-1/bm_lewis/${text}`, placedMs: startMs - 50, leadInMs: 50 } });
+    const long = (lines: Line[]): TimingMap => ({ ...example(), lines, audio: { ...example().audio, durationMs: lines.length * 1_000 + 1_000 } });
+    const before = long(Array.from({ length: 1_200 }, (_, index) => spoken(index, index * 1_000)));
+    // The rebuild rewrites the first line and the last, so neither end pairs off as it stands, and writes three lines in after the fifth, one of them a "she said." of its own.
+    const kept = before.lines.map(line => ({ ...line }));
+    kept[0] = spoken(0, 0, 'A new first sentence.');
+    kept[1_199] = spoken(1_199, 1_199_000, 'A new last sentence.');
+    kept.splice(5, 0, spoken(-1, 0, 'A new sentence.'), spoken(-2, 0, 'she said.'), spoken(-3, 0, 'Another new sentence.'));
+    const after = long(kept.map((line, index) => ({ ...line, id: `renamed-${index}`, startMs: index * 1_000, endMs: index * 1_000 + 600 })));
+
+    // A listener in the middle of the build stays in their line, three lines later than it was.
+    expect(placeInRebuild(before, after, 600_200)).toBe(603_200);
+    // So does one in a "she said.": the 30th of them, not the one written in before it.
+    expect(before.lines[299].text).toBe('she said.');
+    expect(placeInRebuild(before, after, 299_200)).toBe(302_200);
+    expect(placeInRebuild(before, after, 9_200)).toBe(12_200);
+    // Before the new lines, nothing moved; and the rewritten last line is heard from its start.
+    expect(placeInRebuild(before, after, 3_200)).toBe(3_200);
+    expect(placeInRebuild(before, after, 1_199_300)).toBe(1_202_000);
+  });
+
   it('keeps a listener on their line when the whole file is voiced again: the line from its beginning, or the pause after it', () => {
     const revoiced = example();
     for (const line of revoiced.lines) line.clip = { ...line.clip!, key: line.clip!.key.replace('bm_lewis', 'af_heart') };

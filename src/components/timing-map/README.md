@@ -47,8 +47,8 @@ Outside this folder:
 | --- | --- | --- |
 | Voice clips | `src/server/timing-map/kokoroClips.ts` | A line's voice from SEIHouse's Kokoro voice server, which keeps every line it has made by model, voice and words. Registered in the Model Router as **Timing Map Builder** |
 | Sound tools | `src/server/timing-map/ffmpegAudio.ts` | Unpacking, loudness measurement and constant-bitrate MP3 packing, through ffmpeg |
-| Publishing | `src/server/timing-map/publishPair.ts` | A build's files under names that carry the revision, never written over, then the pointer (`<name>.current.json`) switched to both. Written in one order (audio, map, cue export, pointer), so a build stopped part-way can be finished; the pointer only moves forward |
-| Chapter build | `src/server/timing-map/chapterBuild.ts`, `shoreGateBuild.ts` | One chapter built and published with its cue export: it first finishes a build that was stopped part-way, and refuses, before making anything, a build that would not be the revision asked for; the scene's two revisions |
+| Publishing | `src/server/timing-map/publishPair.ts` | A build's files under names that carry the revision, never written over, then the pointer (`<name>.current.json`) switched to both. Written in one order (audio, map, cue export, pointer), so a build stopped part-way can be finished. The cue export is one set: left part-written, it is written again from the start. The pointer only moves forward, and nothing of a revision it has reached is written again |
+| Chapter build | `src/server/timing-map/chapterBuild.ts`, `shoreGateBuild.ts` | One chapter built and published with its cue export: it reads what is published first, refuses a build that would not be the revision asked for before making or writing anything, then finishes a build that was stopped part-way (fetching no recording when its cue export is whole); the scene's two revisions |
 | Scene build script | `scripts/buildTimingMapScene.mjs` | `npm run build:timing-map-scene` |
 | Published scene | `public/timing-map/shore-gate/` | Both revisions: audio, map, cue export, and the pointer |
 | Workshop preview | `src/workshop/previews/timing-map/TimingMapWorkspace.tsx` | The preview's two states |
@@ -96,7 +96,8 @@ the voices, the sounds and the pauses between lines:
   nothing.
 - **A build was stopped part-way**: run it again. A revision whose map was
   written is finished (its cue export and the pointer) without voicing or
-  packing anything again; audio left without a map is replaced.
+  packing anything again; audio left without a map is replaced, and a cue
+  export left part-written is written again whole.
 
 A run that voices nothing, because everything is published or only needs
 finishing, does not ask for the voice server and needs no address or key.
@@ -141,3 +142,9 @@ KOKORO_SERVER_URL=… KOKORO_SERVER_TOKEN=… npm run build:timing-map-scene -- 
   start of a file and refuses a file it cannot bring to the loudness asked for.
   A build stopped part-way is finished by the next one, the pointer only moves
   forward, and the cue export names the atmospheres the old player cannot stop.
+  Then the second review: a sound plays again after a jump back that lands just
+  short of it; the place holds in a chapter of over a thousand lines, and beside
+  an identical line that was dropped; voices too quiet to measure are refused;
+  a failed audio load says so at once; a cue export is written as one set, and a
+  build that is not the revision asked for is refused before anything is
+  written. The plan now says what Pause does: the atmosphere keeps playing.

@@ -19,9 +19,11 @@ import type { TimingLayer, TimingMap } from './format';
  *   clock.
  * - After a jump back to before a layer change, it keeps the later layer
  *   until the change is passed again.
- * - The format can change an atmosphere but not stop one. A layer that ends
- *   before the file does, with no other layer sounding, plays on; the export
- *   lists those layers as `unended`.
+ * - The format can change an atmosphere but not stop one, and the player
+ *   holds one at a time. A layer that ends before the file does plays on,
+ *   unless a later layer has taken its place by then; the export lists those
+ *   layers as `unended`. A layer that begins and ends inside another is one
+ *   of them: when it ends, nothing brings the other back.
  */
 
 /** One sound file holding every one-off clip, as player 5.2.0 loads it. Offsets and durations are seconds. */
@@ -41,7 +43,7 @@ export interface SapCueExport {
   manifest: CueManifest;
   /** One-off sounds left out because no clip holds them. */
   missing: string[];
-  /** Live layers whose end the manifest cannot say: they end before the file does with no other live layer sounding, and play on. */
+  /** Live layers whose end the manifest cannot say: each still holds the player's one atmosphere when it ends, before the file does, and plays on. */
   unended: string[];
 }
 
@@ -76,6 +78,9 @@ export function exportSapCues(map: TimingMap, options: SapCueExportOptions = {})
     } });
   }
   timed.sort((left, right) => left.atMs - right.atMs);
+  // The player holds one atmosphere, and each layer's cue takes it. A layer has handed it on by its own end only when a layer whose cue comes after its own has begun by then; one that began before it has not.
+  const handedOn = (layer: TimingLayer, place: number) => liveLayers.some((other, at) =>
+    (other.startMs > layer.startMs || (other.startMs === layer.startMs && at > place)) && other.startMs <= layer.endMs);
   const title = map.sections.find(section => section.title)?.title;
   return {
     manifest: {
@@ -93,8 +98,6 @@ export function exportSapCues(map: TimingMap, options: SapCueExportOptions = {})
       cues: timed.map(({ cue }) => cue),
     },
     missing: [...new Set(missing)],
-    unended: liveLayers
-      .filter(layer => layer.endMs < map.audio.durationMs && !liveLayers.some(other => other !== layer && other.startMs <= layer.endMs && layer.endMs < other.endMs))
-      .map(layer => layer.id),
+    unended: liveLayers.filter((layer, place) => layer.endMs < map.audio.durationMs && !handedOn(layer, place)).map(layer => layer.id),
   };
 }

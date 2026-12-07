@@ -170,6 +170,13 @@ describe('the episode builder', () => {
     expect(map.audio.durationMs).toBe(700);
   });
 
+  it('refuses voices too quiet to measure, instead of publishing them as if they were silence', async () => {
+    // Sound, but far under the bottom of the loudness scale: a voice server that answered with next to nothing.
+    const faint = fakeEpisodePorts({ voiceShape: { leadInMs: 300, tailMs: 200, msPerCharacter: 40, level: 0.00005 } });
+    await expect(buildEpisode(order([line('a', A)]), { baseName: 'unit', revision: 1, ports: faint })).rejects.toThrow(/too quiet to set their loudness/);
+    expect(faint.encodes).toBe(0);
+  });
+
   it('refuses a file whose encoder moved the sound, since the map would be wrong', async () => {
     await expect(buildEpisode(order([line('a', A), line('b', B)]), { baseName: 'unit', revision: 1, ports: fakeEpisodePorts({ encoderDelaySamples: 1_105 }) }))
       .rejects.toThrow(/moved the sound/);

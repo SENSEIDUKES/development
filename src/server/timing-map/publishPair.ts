@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { sha256Hex } from '../../components/timing-map/shared/fingerprint';
 import { parseTimingMap, timingPairNames, type TimingMap } from '../../components/timing-map/shared/format';
@@ -10,11 +10,17 @@ import { parseTimingMap, timingPairNames, type TimingMap } from '../../component
  * map beside an old file.
  *
  * The files go out in a fixed order: the audio, its map, the build's other
- * files, then the pointer. A revision is published once its map is written.
- * A build stopped part of the way can therefore be finished by the next one:
- * audio with no map was never published and is replaced; a map with its
- * other files or the pointer still to come has them written, and nothing
- * that is already there is touched.
+ * files, then the pointer. A revision is published once its map is written,
+ * and finished once the pointer has reached it. A build stopped part of the
+ * way can therefore be finished by the next one: audio with no map was never
+ * published and is replaced; a map with its other files or the pointer still
+ * to come has them written. The pair itself is never touched.
+ *
+ * A build's other files are one set, made together. A set that is whole is
+ * left as it is. A set a stopped build left part-written is written again
+ * from the start, so its files are never of two makings; no player has read
+ * it, because players go by the pointer. Once the pointer has reached a
+ * revision, nothing of it is written again.
  */
 
 /** Which pair is current: the one file that is ever rewritten. */
@@ -33,6 +39,21 @@ async function readIfThere(file: string): Promise<Buffer | undefined> {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw error;
   }
+}
+
+async function isThere(file: string): Promise<boolean> {
+  try {
+    await access(file);
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    throw error;
+  }
+}
+
+/** Whether every one of these published files is there. */
+export async function timingFilesAreThere(directory: string, names: readonly string[]): Promise<boolean> {
+  return (await Promise.all(names.map(name => isThere(path.join(directory, path.basename(name)))))).every(Boolean);
 }
 
 async function readMap(file: string): Promise<TimingMap | undefined> {
@@ -67,6 +88,27 @@ export async function readPublishedTimingMap(directory: string, baseName: string
   return map;
 }
 
+/** What is published under a name, read without writing anything. */
+export interface PublishedTimingMaps {
+  /** The map the pointer names. */
+  current?: TimingMap;
+  /** Revisions past the pointer, in order: each was published by a build that stopped before it finished. */
+  stopped: TimingMap[];
+  /** The newest published map, a stopped build's included. */
+  newest?: TimingMap;
+}
+
+export async function readPublishedTimingMaps(directory: string, baseName: string): Promise<PublishedTimingMaps> {
+  const current = await readCurrentTimingMap(directory, baseName);
+  const stopped: TimingMap[] = [];
+  for (let revision = (current?.revision ?? 0) + 1; ; revision += 1) {
+    const left = await readPublishedTimingMap(directory, baseName, revision);
+    if (!left) break;
+    stopped.push(left);
+  }
+  return { current, stopped, newest: stopped.at(-1) ?? current };
+}
+
 /** Writes a whole file or nothing: readers never see half of one. */
 async function writeWhole(file: string, content: Uint8Array | string): Promise<void> {
   const partial = `${file}.partial`;
@@ -74,37 +116,44 @@ async function writeWhole(file: string, content: Uint8Array | string): Promise<v
   await rename(partial, file);
 }
 
+/** One of a build's other files (its cue export's sheet, or its manifest). */
+export interface TimingExtraFile {
+  name: string;
+  content: Uint8Array | string;
+}
+
 export interface PublishedPair {
   audio: Uint8Array;
   map: TimingMap;
   names: { audio: string; map: string };
-  /** Other files of the same build (a cue export), by name. Published before the pointer switches. */
-  extras?: Readonly<Record<string, Uint8Array | string>>;
+  /**
+   * Other files of the same build (a cue export), as one set, in the order
+   * they are written: a file that names another comes after it. Published
+   * before the pointer switches.
+   */
+  extras?: readonly TimingExtraFile[];
 }
 
 /**
- * Finishes the publication of a pair whose map is written: any of its other
- * files that is not there yet, then the pointer. A file that is there is
- * left as it is, and the pointer only ever moves forward, so finishing an
- * older revision never takes the pointer off a newer one. Answers whether
- * anything was written.
+ * Finishes the publication of a pair whose map is written: its other files,
+ * when they are not all there, then the pointer. The pointer only ever moves
+ * forward, and a revision it has reached is finished: nothing of it is
+ * written again, so finishing an older revision never takes the pointer off
+ * a newer one. Answers whether anything was written.
  */
-export async function finishTimingPublication(directory: string, baseName: string, map: TimingMap, extras: Readonly<Record<string, Uint8Array | string>> = {}): Promise<boolean> {
-  let wrote = false;
-  for (const [name, content] of Object.entries(extras)) {
-    const file = path.join(directory, path.basename(name));
-    if (await readIfThere(file)) continue;
-    await writeWhole(file, content);
-    wrote = true;
-  }
+export async function finishTimingPublication(directory: string, baseName: string, map: TimingMap, extras: readonly TimingExtraFile[] = []): Promise<boolean> {
   const pointerFile = path.join(directory, timingPointerName(baseName));
   const current = await readIfThere(pointerFile);
-  if (!current || (JSON.parse(current.toString('utf8')) as TimingPointer).revision < map.revision) {
-    const pointer: TimingPointer = { revision: map.revision, audio: path.basename(map.audio.file), map: timingPairNames(baseName, map.revision).map };
-    await writeWhole(pointerFile, `${JSON.stringify(pointer, null, 2)}\n`);
-    wrote = true;
+  if (current && (JSON.parse(current.toString('utf8')) as TimingPointer).revision >= map.revision) return false;
+  if (!await timingFilesAreThere(directory, extras.map(extra => extra.name))) {
+    const files = extras.map(extra => ({ file: path.join(directory, path.basename(extra.name)), content: extra.content }));
+    // The set is written again from the start. Its last file goes first, so a set stopped part of the way again is still not whole.
+    await rm(files[files.length - 1].file, { force: true });
+    for (const { file, content } of files) await writeWhole(file, content);
   }
-  return wrote;
+  const pointer: TimingPointer = { revision: map.revision, audio: path.basename(map.audio.file), map: timingPairNames(baseName, map.revision).map };
+  await writeWhole(pointerFile, `${JSON.stringify(pointer, null, 2)}\n`);
+  return true;
 }
 
 export async function publishTimingPair(directory: string, baseName: string, pair: PublishedPair): Promise<'published' | 'already-published'> {

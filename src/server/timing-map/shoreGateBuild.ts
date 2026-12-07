@@ -7,10 +7,10 @@ import { SHORE_GATE, SHORE_GATE_REVISIONS, shoreGateOrder } from '../../componen
 import { SEN_SCENE_ATMOSPHERES } from '../../host/media/atmosphereCatalog';
 import { kokoroVoice } from '../../host/reader/kokoroNarration';
 import type { KokoroVoiceEnvironment } from '../audio/kokoroVoice';
-import { buildChapterAudio, finishStoppedBuilds, TimingRevisionMismatch, type ChapterBuildResult } from './chapterBuild';
+import { buildChapterAudio, TimingRevisionMismatch, type ChapterBuildResult } from './chapterBuild';
 import { decodeAudio, encodeMp3, measureLoudness } from './ffmpegAudio';
 import { createKokoroClipSource, kokoroSpeakerVoice } from './kokoroClips';
-import { readPublishedTimingMap } from './publishPair';
+import { readPublishedTimingMap, readPublishedTimingMaps } from './publishPair';
 
 /**
  * Builds the Workshop's Timing Map scene (The Shore Gate): revision 1, then
@@ -69,8 +69,8 @@ export async function buildShoreGate(options: ShoreGateBuildOptions): Promise<Sh
   for (const revision of SHORE_GATE_REVISIONS) {
     const order = shoreGateOrder(revision, shoreGateCast, shoreGateAtmosphereCaption);
     const outOfStep = () => new Error(`The published pairs are out of step with the scene at revision ${revision}. Rebuild from nothing with --fresh.`);
-    // A build that was stopped part of the way is finished first, so the newest pair is the one this run goes by.
-    const newest = await finishStoppedBuilds(chapter);
+    // The newest pair, a stopped build's included, is the one this run goes by. Nothing is written here: the build step finishes a stopped build once it has accepted the revision.
+    const { newest } = await readPublishedTimingMaps(options.directory, SHORE_GATE.baseName);
     // A revision behind the newest, published from this exact scene, is left alone: a pair is never written over, and the pointer stays on the newest.
     const earlier = newest && newest.revision > revision ? await readPublishedTimingMap(options.directory, SHORE_GATE.baseName, revision) : undefined;
     if (earlier && earlier.builtFrom === await runningOrderFingerprint(order)) {
@@ -78,11 +78,10 @@ export async function buildShoreGate(options: ShoreGateBuildOptions): Promise<Sh
       before = earlier;
       continue;
     }
-    // Otherwise the build step decides. It refuses, before making anything, a build that would not be this revision.
+    // Otherwise the build step decides. It refuses, before making or writing anything, a scene that would not be published as this revision.
     const result: ChapterBuildResult = await buildChapterAudio({ ...chapter, order, expectedRevision: revision })
       .catch((error: unknown) => { throw error instanceof TimingRevisionMismatch ? outOfStep() : error; });
     if (result.status === 'unchanged') {
-      if (result.map.revision !== revision) throw outOfStep();
       reports.push({ revision, status: 'already-published', map: result.map, made: [], reused: [] });
       before = result.map;
       continue;

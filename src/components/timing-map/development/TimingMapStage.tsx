@@ -287,14 +287,15 @@ export function TimingMapStage({ title, pairs, initialRevision }: {
       <div ref={script} className="timing-stage-script" data-busy={state.status === 'loading' || undefined}
         aria-hidden={sheetOpen || undefined} inert={sheetOpen || undefined}
         onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => { pointer.current = null; }}>
-        {map ? <Script map={map} lineId={lineId} changes={changes} onJump={jump} />
-          : state.status === 'failed' ? (
-            <div className="timing-stage-notice" role="alert">
-              <h3>The file did not load</h3>
-              <p>{state.problem}</p>
-              <button type="button" className="timing-stage-pill" onClick={player.reload}>Try again</button>
-            </div>
-          ) : state.check && !state.check.ok ? (
+        {/* A failure comes first: nothing of a build that did not load is shown in its place. */}
+        {state.status === 'failed' ? (
+          <div className="timing-stage-notice" role="alert">
+            <h3>The file did not load</h3>
+            <p>{state.problem}</p>
+            <button type="button" className="timing-stage-pill" onClick={player.reload}>Try again</button>
+          </div>
+        ) : map ? <Script map={map} lineId={lineId} changes={changes} onJump={jump} />
+          : state.check && !state.check.ok ? (
             <div className="timing-stage-notice" data-timing-audio-only>
               <h3>Audio only</h3>
               <p>{state.check.detail}</p>
@@ -342,7 +343,8 @@ export function TimingMapStage({ title, pairs, initialRevision }: {
             aria-label={`Speed ${speedLabel(state.rate)}. Change to ${speedLabel(nextSpeed)}`} onClick={() => player.setRate(nextSpeed)} data-timing-speed>
             {speedLabel(state.rate)}
           </button>
-          <button type="button" className="timing-stage-play" disabled={!ready} aria-label={state.playing ? 'Pause' : state.ended ? 'Play again' : 'Play'}
+          {/* A build that is playing while another loads can always be paused. */}
+          <button type="button" className="timing-stage-play" disabled={!ready && !state.playing} aria-label={state.playing ? 'Pause' : state.ended ? 'Play again' : 'Play'}
             data-waiting={state.waiting || undefined} onClick={player.toggle} data-timing-play>
             {state.playing ? <Pause size={28} aria-hidden /> : <Play size={28} aria-hidden />}
           </button>

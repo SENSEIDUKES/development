@@ -227,6 +227,120 @@ describe('the Timing Map player on the reader mixer', () => {
     expect(mixer.getPreferences().atmosphereId).toBe(WAVES);
   });
 
+  it('takes over where the listener is when the next build arrives, and stays paused if they paused meanwhile', async () => {
+    await playback.load(address(1));
+    await settled();
+    // The page's clock, moved by hand along with the narration.
+    let now = performance.now();
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    playback.play();
+    playback.seekTo(4_100);
+    // The longer build takes a while to arrive.
+    let arrive!: () => void;
+    const arrival = new Promise<void>(resolve => { arrive = resolve; });
+    const served = globalThis.fetch;
+    vi.stubGlobal('fetch', (async (input: RequestInfo | URL) => { await arrival; return served(input); }) as typeof fetch);
+    const loading = playback.load(address(2));
+    expect(playback.getSnapshot()).toMatchObject({ status: 'loading', playing: true, lineId: 'three' });
+    // Meanwhile the first build plays on for 400 ms, and then the listener pauses it.
+    now += 400;
+    narration.state.currentTime = 4.5;
+    playback.pause();
+    arrive();
+    await loading;
+    await settled();
+    // Half a second into the last line when the longer build took over: the same there, and still paused.
+    expect(narration.state.currentTime).toBeCloseTo(5.5, 3);
+    expect(playback.getSnapshot()).toMatchObject({ status: 'ready', playing: false, lineId: 'three', durationMs: 7_000 });
+  });
+
+  it('falls silent when the next build does not load, and keeps the listener’s place for the one that does', async () => {
+    await playback.load(address(1));
+    await settled();
+    vi.spyOn(performance, 'now').mockReturnValue(performance.now());
+    playback.play();
+    playback.seekTo(4_500);
+    expect(mixer.getState().atmosphereActive).toBe(true);
+
+    // The longer build's audio is not there.
+    const audio = files[address(2).audio];
+    delete files[address(2).audio];
+    await playback.load(address(2));
+    // The first build does not play on with no way to pause it, and nothing of it is on offer.
+    expect(narration.state.paused).toBe(true);
+    expect(mixer.getState().atmosphereActive).toBe(false);
+    const failed = playback.getSnapshot();
+    expect(failed).toMatchObject({ status: 'failed', problem: 'The audio file could not be loaded (404).', playing: false, positionMs: 0, durationMs: 0 });
+    expect(failed.map).toBeUndefined();
+    expect(failed.file).toBeUndefined();
+    playback.play();
+    expect(narration.state.paused).toBe(true);
+
+    // On the next try it is there: the same line, the same distance in, waiting for the listener to press play.
+    files[address(2).audio] = audio;
+    await playback.load(address(2));
+    await settled();
+    expect(narration.state.currentTime).toBeCloseTo(5.5, 3);
+    expect(playback.getSnapshot()).toMatchObject({ status: 'ready', check: { ok: true }, playing: false, lineId: 'three', durationMs: 7_000 });
+    expect(mixer.getState().atmosphereActive).toBe(false);
+    playback.play();
+    expect(playback.getSnapshot().playing).toBe(true);
+    expect(mixer.getPreferences().atmosphereId).toBe(WAVES);
+    expect(mixer.getState().atmosphereActive).toBe(true);
+  });
+
+  it('lets a pause or a jump made before the next build’s file is read win over the handoff', async () => {
+    await playback.load(address(1));
+    await settled();
+    vi.spyOn(performance, 'now').mockReturnValue(performance.now());
+    playback.play();
+    playback.seekTo(4_500);
+    /** Runs once, as soon as the longer build is on the page and before the browser has read its file. */
+    const meanwhile = (act: () => void) => {
+      let acted = false;
+      return playback.subscribe(() => {
+        if (acted || playback.getSnapshot().durationMs !== 7_000 || narration.state.readyState !== 0) return;
+        acted = true;
+        act();
+      });
+    };
+    // The listener presses play and thinks better of it: the build does not start playing by itself a moment later.
+    let stop = meanwhile(() => { playback.toggle(); playback.toggle(); });
+    await playback.load(address(2));
+    await settled();
+    stop();
+    expect(narration.state.currentTime).toBeCloseTo(5.5, 3);
+    expect(playback.getSnapshot()).toMatchObject({ status: 'ready', playing: false, lineId: 'three' });
+
+    // Back on the first build, playing. This time the listener jumps to the first line while the longer build's file is read: they are left there, still listening.
+    await playback.load(address(1));
+    await settled();
+    playback.play();
+    playback.seekTo(4_500);
+    stop = meanwhile(() => { playback.seekTo(1_000); });
+    await playback.load(address(2));
+    await settled();
+    stop();
+    expect(narration.state.currentTime).toBeCloseTo(1, 3);
+    expect(playback.getSnapshot()).toMatchObject({ status: 'ready', playing: true, lineId: 'one' });
+  });
+
+  it('asks again for a build that came without its map', async () => {
+    // The longer build's map cannot be fetched: its audio plays alone.
+    const map = files[address(2).map];
+    delete files[address(2).map];
+    await playback.load(address(2));
+    await settled();
+    expect(playback.getSnapshot()).toMatchObject({ status: 'ready', check: { ok: false, why: 'no-map' } });
+    // The map is there the next time the build is chosen.
+    files[address(2).map] = map;
+    await playback.load(address(1));
+    await settled();
+    await playback.load(address(2));
+    await settled();
+    expect(playback.getSnapshot()).toMatchObject({ status: 'ready', check: { ok: true }, durationMs: 7_000 });
+  });
+
   it('hands the mixer back as it was found when it closes', async () => {
     await playback.load(address(1));
     await settled();

@@ -12,13 +12,26 @@ import type { TimingLayer, TimingMap, TimingMoment } from './format';
  *
  * - Narration starts or resumes: the media clock is anchored to the audio
  *   clock and sounds are booked from there.
- * - Pause: every one-off is cancelled, booked or sounding. Pause means silence.
+ * - Pause: every one-off is cancelled, booked or sounding. Layers are left as
+ *   they are: whether an atmosphere plays on through a pause is the host's
+ *   choice.
  * - Stall, or the end of the file: every booked one-off is cancelled; one
  *   already sounding plays out.
  * - A jump: one-off sounds it passes are skipped; a layer the listener lands
  *   inside comes in at the right point with a short fade.
  * - A speed change: the map stays at normal speed; only the conversion from
  *   the map's time to the audio clock changes.
+ * - A sound is booked once. One that has begun, or has been handed to the
+ *   output and not been heard yet, is not booked again by a speed change, a
+ *   stall or a slip of the clocks, however far the audio clock ran on before
+ *   the scheduler knew. Only a pause, or the narration going back, makes it
+ *   due again: a jump back past it, the narration found more than a quarter
+ *   of a second behind the audio clock, or started again that far before the
+ *   place a stall held it at.
+ * - The audio clock stops or is replaced while narration plays: every one-off
+ *   booked on it is cancelled, and what is due is booked again on the clock
+ *   that runs. A clock that stopped would play its sounds when it runs again,
+ *   late, and a sound still booked on it would be booked twice.
  *
  * Both clocks are read as what is heard. Speakers and headphones play sound a
  * little after it is handed to them (Bluetooth, a fifth of a second or more),
@@ -104,6 +117,8 @@ export interface SchedulerTiming {
   snapMs: number;
   /** A sound this little behind where narration starts from, or a jump lands, still plays: the listener is on it, not past it. */
   landingMs: number;
+  /** The narration found this far back, or less, has slipped: behind the audio clock, or before the place a stall held it at. No sound that has begun is played again. Further back, it went back: the sounds ahead of where it is are due again. */
+  slipMs: number;
 }
 
 export const SCHEDULER_TIMING: SchedulerTiming = Object.freeze({
@@ -115,6 +130,7 @@ export const SCHEDULER_TIMING: SchedulerTiming = Object.freeze({
   lateGraceMs: 150,
   snapMs: 80,
   landingMs: 30,
+  slipMs: 250,
 });
 
 /**
@@ -129,6 +145,8 @@ const DRIFT_FOLLOW = 0.25;
 const DELAY_MARGIN_MS = 60;
 
 interface Booking {
+  /** Which one-off sound it is, as a place in the scheduler's list. */
+  index: number;
   when: number;
   cancel: () => void;
 }
@@ -143,6 +161,8 @@ export class TimingScheduler {
   private bookings: Booking[] = [];
   private sounding: string | undefined;
   private jumped = false;
+  /** Where the narration was when it was held, while sounds that had begun may still be booked. */
+  private heldAt: number | undefined;
   /** Up to here, a sound could not have been booked ahead: the narration started or landed too close to it. */
   private landedUntilMs = -Infinity;
   private lastTick: number | undefined;
@@ -175,9 +195,17 @@ export class TimingScheduler {
     return (this.anchor.media + (this.host.contextTime() - this.anchor.context) * this.anchor.rate) * 1000;
   }
 
-  /** Narration began or resumed: anchor the clocks and book what is due. */
+  /**
+   * Narration began or resumed: anchor the clocks and book what is due. Called
+   * while already running, the audio clock under the narration has changed:
+   * everything booked on the last one is cancelled first.
+   */
   start(): void {
-    this.reanchor();
+    if (this.anchor) this.cancelAll();
+    // After a stall the narration goes on from where it was held. Starting from before that, it went back meanwhile.
+    const backMs = this.heldAt === undefined ? 0 : (this.heldAt - this.host.mediaTime()) * 1000;
+    this.heldAt = undefined;
+    this.reanchor(backMs);
     this.readout = { ...this.readout, gapMs: 0, largestGapMs: 0 };
     this.tick();
   }
@@ -190,7 +218,10 @@ export class TimingScheduler {
 
   /** Narration stalled or reached its end: nothing more begins, a sound already sounding plays out, and a layer that ends with the file ends. */
   hold(): void {
-    if (this.anchor) this.cancelPending(this.renderTime(this.host.contextTime()));
+    if (this.anchor) {
+      this.cancelPending(this.renderTime(this.host.contextTime()));
+      this.heldAt = this.host.mediaTime();
+    }
     this.release();
     this.syncLayers(this.host.mediaTime() * 1000);
   }
@@ -205,13 +236,14 @@ export class TimingScheduler {
 
   /** The speed changed: sounds not yet begun are booked again at the new speed. */
   rateChanged(): void {
-    if (!this.anchor) return;
+    // A browser reports one change of speed several times over; only a change books anything again.
+    if (!this.anchor || this.rate() === this.anchor.rate) return;
     const context = this.host.contextTime();
     const positionMs = this.positionMs();
     this.cancelPending(this.renderTime(context));
     this.anchor = { media: positionMs / 1000, context, rate: this.rate() };
     this.readings = [];
-    this.next = this.firstAfter(positionMs);
+    this.next = this.firstFrom(positionMs);
     this.landedUntilMs = positionMs + this.outputDelayMs() * this.anchor.rate;
     this.tick();
   }
@@ -236,19 +268,22 @@ export class TimingScheduler {
 
     const horizonMs = nowMs + lookAheadMs * anchor.rate;
     while (this.next < this.moments.length && this.moments[this.next].atMs <= horizonMs) {
-      const moment = this.moments[this.next];
+      const index = this.next;
+      const moment = this.moments[index];
       this.next += 1;
       // How long until it should be heard, and how much of that is left after the output's own delay.
       const untilHeardMs = (moment.atMs - nowMs) / anchor.rate;
       const leadMs = untilHeardMs - delayMs;
-      if (leadMs < -this.timing.lateGraceMs) {
+      // A sound the narration started on or landed on never had its output delay to spare, however long that delay is: it is late only once its own time has passed.
+      const landed = moment.atMs <= this.landedUntilMs;
+      if ((landed ? untilHeardMs : leadMs) < -this.timing.lateGraceMs) {
         this.host.onMoment?.({ moment, leadMs, outcome: 'missed' });
         continue;
       }
       const when = context + untilHeardMs / 1000;
       const cancel = this.host.playMoment(moment, when);
-      if (cancel) this.bookings.push({ when, cancel });
-      this.host.onMoment?.({ moment, leadMs, outcome: !cancel ? 'missed' : leadMs >= 0 ? 'booked' : moment.atMs <= this.landedUntilMs ? 'landed' : 'late' });
+      if (cancel) this.bookings.push({ index, when, cancel });
+      this.host.onMoment?.({ moment, leadMs, outcome: !cancel ? 'missed' : leadMs >= 0 ? 'booked' : landed ? 'landed' : 'late' });
     }
     this.syncLayers(nowMs);
     this.preload(nowMs);
@@ -305,7 +340,8 @@ export class TimingScheduler {
     if (gap > snap || (freshest < -snap && this.readings.length >= 3)) {
       // The narration is not where the audio clock says: it jumped. Start again from where it is.
       this.cancelPending(this.renderTime(context));
-      this.reanchor();
+      // How far behind it was found is the freshest reading. The newest can be much further behind: the narration stopped, or is dragging.
+      this.reanchor(gap > snap ? 0 : -freshest * 1000);
       this.readout.jumps += 1;
       return;
     }
@@ -315,12 +351,30 @@ export class TimingScheduler {
     this.readings = this.readings.map(reading => reading - step);
   }
 
-  private reanchor(): void {
+  /**
+   * Anchors the clocks where the narration is. What is still booked has begun,
+   * or is on its way to the speakers: it was begun for where the audio clock
+   * had the narration, which can be well ahead of where the narration is
+   * found, and it stays. `backMs` is how far back the narration was found:
+   * behind the audio clock, or before the place it was held at. More than a
+   * slip, it went back, and a sound ahead of where it is now stops and is due
+   * again.
+   */
+  private reanchor(backMs = 0): void {
     const media = this.host.mediaTime();
     this.anchor = { media, context: this.host.contextTime(), rate: this.rate() };
     this.readings = [];
-    this.next = this.firstAfter(media * 1000 - this.timing.landingMs);
-    this.landedUntilMs = media * 1000 + this.outputDelayMs() * this.anchor.rate;
+    const positionMs = media * 1000;
+    const fromMs = positionMs - this.timing.landingMs;
+    if (backMs > this.timing.slipMs * this.anchor.rate) {
+      this.bookings = this.bookings.filter(booking => {
+        if (this.moments[booking.index].atMs < fromMs) return true;
+        booking.cancel();
+        return false;
+      });
+    }
+    this.next = this.firstFrom(fromMs);
+    this.landedUntilMs = positionMs + this.outputDelayMs() * this.anchor.rate;
   }
 
   private release(): void {
@@ -335,9 +389,16 @@ export class TimingScheduler {
     return index < 0 ? this.moments.length : index;
   }
 
+  /** The first one-off sound to book from a place: none behind it, and none that is still booked, which has begun or is on its way to the speakers. */
+  private firstFrom(positionMs: number): number {
+    const begun = this.bookings.reduce((last, booking) => Math.max(last, booking.index), -1);
+    return Math.max(this.firstAfter(positionMs), begun + 1);
+  }
+
   private cancelAll(): void {
     for (const booking of this.bookings) booking.cancel();
     this.bookings = [];
+    this.heldAt = undefined;
   }
 
   /** Cancels what has not begun by `now` on the audio clock; a sound already sounding plays out. */

@@ -69,6 +69,17 @@ describe('loading a pair', () => {
 
   it('fails when there is no audio to play', async () => {
     await expect(loadTimingPair(ADDRESS, { fetch: server({}) })).rejects.toThrow('The audio file could not be loaded (404).');
+    // A request that never arrives is told in plain words, not the browser's.
+    const offline = (() => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch;
+    await expect(loadTimingPair(ADDRESS, { fetch: offline })).rejects.toThrow('The audio file could not be reached. Check the connection.');
+  });
+
+  it('says the audio failed at once, without waiting for a map request that is still on its way', async () => {
+    // The map's request never answers.
+    const stalledMap = (held: typeof fetch): typeof fetch => ((input: RequestInfo | URL) => (String(input) === ADDRESS.map ? new Promise<Response>(() => undefined) : held(input))) as typeof fetch;
+    await expect(loadTimingPair(ADDRESS, { fetch: stalledMap(server({})) })).rejects.toThrow('The audio file could not be loaded (404).');
+    const offline = (() => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch;
+    await expect(loadTimingPair(ADDRESS, { fetch: stalledMap(offline) })).rejects.toThrow('The audio file could not be reached. Check the connection.');
   });
 });
 

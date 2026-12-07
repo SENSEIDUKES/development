@@ -587,7 +587,13 @@ async function walk(browser, viewport, sample) {
   // 3b. Listen: three voices, the spoken sentence lit, Pause and Resume, Reader Settings → Narration.
   const spoken = () => page.evaluate(() => window.__spoken.map(line => ({ ...line })));
   const lastSpoken = async () => (await spoken()).at(-1);
-  const finishLine = async () => { await page.evaluate(() => window.__finishLine()); await page.waitForTimeout(60); };
+  // Ends the line being spoken, then waits for the player to speak its next one. The player leaves a gap of its own
+  // between lines, so a fixed wait can end first; the next line would then be ended before the walk had seen it.
+  const finishLine = async () => {
+    const before = await page.evaluate(() => { const count = window.__spoken.length; window.__finishLine(); return count; });
+    await page.waitForFunction(count => window.__spoken.length > count, before, { timeout: 2_000 }).catch(() => undefined);
+    await page.waitForTimeout(60);
+  };
   await page.evaluate(() => { window.__speechHold = true; });
   check(!(await page.textContent('body')).includes('[['), 'No tag may reach the page.');
   await visibleButton(/^Listen$/).click();

@@ -12,10 +12,18 @@ import type { TimingLayer, TimingMap } from './format';
  * - A layer becomes a time trigger that crossfades the ambience
  *   (`ambience.crossfade`) to the layer's sound.
  *
- * What the bridge cannot do, and the map's own player rules can: the player
- * fires these from its position updates, so a sound can be up to a quarter of
- * a second late; and after a jump back to before a layer change, it keeps the
- * later layer until the change is passed again.
+ * What the bridge cannot do, and the map's own player rules can:
+ *
+ * - The player fires a cue when it next reports where the narration is, so a
+ *   sound is as late as that report is. Nothing is booked ahead on the audio
+ *   clock.
+ * - After a jump back to before a layer change, it keeps the later layer
+ *   until the change is passed again.
+ * - The format can change an atmosphere but not stop one, and the player
+ *   holds one at a time. A layer that ends before the file does plays on,
+ *   unless a later layer has taken its place by then; the export lists those
+ *   layers as `unended`. A layer that begins and ends inside another is one
+ *   of them: when it ends, nothing brings the other back.
  */
 
 /** One sound file holding every one-off clip, as player 5.2.0 loads it. Offsets and durations are seconds. */
@@ -35,6 +43,8 @@ export interface SapCueExport {
   manifest: CueManifest;
   /** One-off sounds left out because no clip holds them. */
   missing: string[];
+  /** Live layers whose end the manifest cannot say: each still holds the player's one atmosphere when it ends, before the file does, and plays on. */
+  unended: string[];
 }
 
 /** The player loads the pack named `default`. */
@@ -56,8 +66,8 @@ export function exportSapCues(map: TimingMap, options: SapCueExportOptions = {})
       replayable: true,
     } });
   }
-  for (const layer of map.layers) {
-    if (layer.render !== 'live') continue;
+  const liveLayers = map.layers.filter(layer => layer.render === 'live');
+  for (const layer of liveLayers) {
     timed.push({ atMs: layer.startMs, cue: {
       id: layer.id,
       trigger: { kind: 'time', at: seconds(layer.startMs) },
@@ -68,6 +78,9 @@ export function exportSapCues(map: TimingMap, options: SapCueExportOptions = {})
     } });
   }
   timed.sort((left, right) => left.atMs - right.atMs);
+  // The player holds one atmosphere, and each layer's cue takes it. A layer has handed it on by its own end only when a layer whose cue comes after its own has begun by then; one that began before it has not.
+  const handedOn = (layer: TimingLayer, place: number) => liveLayers.some((other, at) =>
+    (other.startMs > layer.startMs || (other.startMs === layer.startMs && at > place)) && other.startMs <= layer.endMs);
   const title = map.sections.find(section => section.title)?.title;
   return {
     manifest: {
@@ -85,5 +98,6 @@ export function exportSapCues(map: TimingMap, options: SapCueExportOptions = {})
       cues: timed.map(({ cue }) => cue),
     },
     missing: [...new Set(missing)],
+    unended: liveLayers.filter((layer, place) => layer.endMs < map.audio.durationMs && !handedOn(layer, place)).map(layer => layer.id),
   };
 }

@@ -93,6 +93,8 @@ export const EPISODE_LOUDNESS = { lufs: -16, truePeakDb: -1 };
 /** How far under the true-peak target samples are held at first, for the little that encoding adds back. */
 const PEAK_MARGIN_DB = 0.5;
 const LOUDNESS_TOLERANCE = 0.1;
+/** A step of gain that makes the sound less than this much louder is not worth another: the peak limit has it. */
+const GAIN_WORTH_DB = 0.05;
 /** How close the finished file's loudness must be to the target, and how far over its peak may read. */
 const FILE_LOUDNESS_TOLERANCE = 0.2;
 const PEAK_TOLERANCE = 0.05;
@@ -113,21 +115,27 @@ interface PlacedLine {
   lane: number;
 }
 
-async function setLoudness(mix: Float32Array, sampleRate: number, target: { lufs: number }, ceilingDb: number, ports: EpisodePorts): Promise<{ samples: Float32Array; gainDb: number }> {
+async function setLoudness(mix: Float32Array, sampleRate: number, target: { lufs: number }, ceilingDb: number, ports: EpisodePorts): Promise<{ samples: Float32Array; gainDb: number; silent: boolean }> {
   const measured = await ports.measure(mix, sampleRate);
-  // Silence has no loudness to set.
-  if (!Number.isFinite(measured.lufs) || measured.lufs < -69) return { samples: mix, gainDb: 0 };
+  if (!Number.isFinite(measured.lufs) || measured.lufs < -69) {
+    // Under the bottom of the loudness scale. Only digital silence has no loudness to set; sound that quiet is no voice, and is not published as if it were silence.
+    if (mix.every(sample => sample === 0)) return { samples: mix, gainDb: 0, silent: true };
+    throw new Error('The voices are too quiet to set their loudness: together they measure under -70 LUFS.');
+  }
   let gainDb = target.lufs - measured.lufs;
   let samples = limitPeaks(applyGain(mix, dbToGain(gainDb)), sampleRate, ceilingDb);
   // Holding peaks down costs some loudness, and each step of gain buys back a little less; make it up, a few times at most.
+  let before = -Infinity;
   for (let attempt = 0; attempt < 8; attempt += 1) {
     const now = await ports.measure(samples, sampleRate);
     const short = target.lufs - now.lufs;
-    if (Math.abs(short) <= LOUDNESS_TOLERANCE) break;
+    // Close enough; or the peaks are holding the sound down and more gain no longer makes it louder.
+    if (Math.abs(short) <= LOUDNESS_TOLERANCE || (short > 0 && now.lufs - before < GAIN_WORTH_DB)) break;
+    before = now.lufs;
     gainDb += short;
     samples = limitPeaks(applyGain(mix, dbToGain(gainDb)), sampleRate, ceilingDb);
   }
-  return { samples, gainDb };
+  return { samples, gainDb, silent: false };
 }
 
 export async function buildEpisode(order: RunningOrder, options: EpisodeOptions): Promise<EpisodeBuild> {
@@ -174,14 +182,23 @@ export async function buildEpisode(order: RunningOrder, options: EpisodeOptions)
     const bounds = measureSpeechBounds(whole, sampleRate, options.speech ?? SPEECH_MEASURE);
     const from = options.edges ? Math.max(0, bounds.leadInSamples - toSamples(options.edges.leadInMs)) : 0;
     const to = options.edges ? Math.min(whole.length, bounds.speechEndSamples + toSamples(options.edges.tailMs)) : whole.length;
-    const samples = whole.subarray(from, to);
-    const leadIn = bounds.leadInSamples - from;
-    const speechEnd = bounds.speechEndSamples - from;
+    let samples = whole.subarray(from, to);
+    let leadIn = bounds.leadInSamples - from;
+    let speechEnd = bounds.speechEndSamples - from;
     let placed: number;
     let lane = 0;
     if (item.overlapMs !== undefined && previous) {
       // Spoken over the line before: its voice begins that long before the other's speech ends.
-      placed = Math.max(0, previous.placed + previous.speechEnd - toSamples(item.overlapMs) - leadIn);
+      placed = previous.placed + previous.speechEnd - toSamples(item.overlapMs) - leadIn;
+      if (placed < 0) {
+        // The clip would begin before the file does. Its own silence can be cut to fit; its voice cannot.
+        const early = -placed;
+        if (early > leadIn) throw new Error(`Line "${item.id}" cannot be spoken ${item.overlapMs} ms over the line before it: its voice would begin before the file does.`);
+        samples = samples.subarray(early);
+        leadIn -= early;
+        speechEnd -= early;
+        placed = 0;
+      }
       lane = previous.lane + 1;
       cursor = Math.max(cursor, placed + samples.length);
     } else {
@@ -203,6 +220,8 @@ export async function buildEpisode(order: RunningOrder, options: EpisodeOptions)
   let aimLufs = target.lufs;
   let ceilingDb = target.truePeakDb - PEAK_MARGIN_DB;
   let finished: { encoded: EncodedAudio; decoded: Float32Array; leveled: Float32Array; gainDb: number; loudness: { lufs: number; truePeakDb: number } } | undefined;
+  /** What the last file that held its peaks measured, for the error when none also lands on the loudness. */
+  let held: { lufs: number; truePeakDb: number } | undefined;
   for (let attempt = 0; attempt < ENCODE_ATTEMPTS; attempt += 1) {
     const leveled = await setLoudness(mix, sampleRate, { lufs: aimLufs }, ceilingDb, ports);
     const encoded = await ports.encode(leveled.samples, sampleRate);
@@ -214,9 +233,14 @@ export async function buildEpisode(order: RunningOrder, options: EpisodeOptions)
     if (Math.abs(offset) > toSamples(1)) throw new Error(`The encoder moved the sound by ${toMs(Math.abs(offset))} ms: the map would not match the file.`);
     const loudness = await ports.measure(decoded, sampleRate);
     const over = loudness.truePeakDb - target.truePeakDb;
-    const short = Number.isFinite(loudness.lufs) && leveled.gainDb !== 0 ? target.lufs - loudness.lufs : 0;
-    if (over <= PEAK_TOLERANCE) finished = { encoded, decoded, leveled: leveled.samples, gainDb: leveled.gainDb, loudness };
-    if (over <= PEAK_TOLERANCE && Math.abs(short) <= FILE_LOUDNESS_TOLERANCE) break;
+    // Only silence has no loudness to be off by. A mix that needed no gain is still held to the target.
+    const short = leveled.silent ? 0 : target.lufs - loudness.lufs;
+    if (!Number.isFinite(short)) throw new Error('The finished file has no loudness that can be measured.');
+    if (over <= PEAK_TOLERANCE) held = loudness;
+    if (over <= PEAK_TOLERANCE && Math.abs(short) <= FILE_LOUDNESS_TOLERANCE) {
+      finished = { encoded, decoded, leveled: leveled.samples, gainDb: leveled.gainDb, loudness };
+      break;
+    }
     if (over > PEAK_TOLERANCE) {
       // A peak came out over the target: hold peaks lower.
       ceilingDb -= over + 0.1;
@@ -226,7 +250,12 @@ export async function buildEpisode(order: RunningOrder, options: EpisodeOptions)
       ceilingDb += Math.max(-1, Math.min(short, -over - 0.1));
     }
   }
-  if (!finished) throw new Error(`The file could not be held under ${target.truePeakDb} dBTP.`);
+  // A file is finished only when it holds its peaks and lands on the loudness: one that only holds its peaks is not published as if it were on target.
+  if (!finished) {
+    throw new Error(held
+      ? `The file could not be brought to ${target.lufs} LUFS under ${target.truePeakDb} dBTP: it measures ${held.lufs.toFixed(1)} LUFS.`
+      : `The file could not be held under ${target.truePeakDb} dBTP.`);
+  }
   const { encoded, decoded } = finished;
   const durationMs = toMs(decoded.length);
   const within = (ms: number) => Math.min(ms, durationMs);

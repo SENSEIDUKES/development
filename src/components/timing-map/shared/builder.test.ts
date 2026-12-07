@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fakeEpisodePorts } from '../../../test-utils/timingMapPorts';
+import { FAKE_RATE, fakeClip, fakeEpisodePorts } from '../../../test-utils/timingMapPorts';
 import { buildEpisode } from './builder';
 import { sha256Hex } from './fingerprint';
 import { parseTimingMap, timingLineChanges } from './format';
@@ -123,6 +123,20 @@ describe('the episode builder', () => {
     expect(next.clip!.placedMs).toBeGreaterThanOrEqual(over.endMs);
   });
 
+  it('keeps an overlap exact at the start of the file by cutting the clip\'s own silence, and refuses one its voice cannot make', async () => {
+    // The first speech ends at 500 ms. A voice 300 ms over it begins at 200 ms, which is less than its clip's 300 ms of silence.
+    const { map } = await buildEpisode(order([line('a', A), line('b', B, { speaker: 'hero', overlapMs: 300 })]), { baseName: 'unit', revision: 1, ports: fakeEpisodePorts() });
+    const first = map.lines.find(candidate => candidate.id === 'a')!;
+    const over = map.lines.find(candidate => candidate.id === 'b')!;
+    near(first.endMs - over.startMs, 300);
+    expect(over.clip!.placedMs).toBe(0);
+    near(over.clip!.leadInMs, 200);
+    near(over.endMs - over.startMs, B.length * 40);
+    // 600 ms over a speech that ends at 500 ms would begin before the file does.
+    await expect(buildEpisode(order([line('a', A), line('b', B, { speaker: 'hero', overlapMs: 600 })]), { baseName: 'unit', revision: 1, ports: fakeEpisodePorts() }))
+      .rejects.toThrow(/Line "b" cannot be spoken 600 ms over the line before it/);
+  });
+
   it('judges loudness on the finished file, and makes up what an encoder turns down', async () => {
     const ports = fakeEpisodePorts({ encoderGain: 0.9 });
     const { map, report } = await buildEpisode(order([line('a', A), line('b', B)]), { baseName: 'unit', revision: 1, ports });
@@ -131,6 +145,36 @@ describe('the episode builder', () => {
     expect(ports.encodes).toBeGreaterThan(1);
     expect(report.offsetSamples).toBe(0);
     expect(report.decodedSamples).toBe(report.mixedSamples);
+  });
+
+  it('holds a mix that needed no gain to the target too', async () => {
+    const ports = fakeEpisodePorts({ encoderGain: 0.9 });
+    // The raw sound already measures exactly what is asked for; the encoder then turns it down by 0.9 dB.
+    const already = (await ports.measure(fakeClip(A, 'fake:low'), FAKE_RATE)).lufs;
+    const { map } = await buildEpisode(order([line('a', A)]), { baseName: 'unit', revision: 1, ports, loudness: { lufs: already, truePeakDb: -1 } });
+    near(map.audio.loudness!.lufs, already, 0.2);
+    expect(ports.encodes).toBeGreaterThan(1);
+  });
+
+  it('refuses a file it cannot bring to the loudness asked for, instead of publishing a quiet one', async () => {
+    // Peaks held 30 dB down leave no room for -16 LUFS.
+    await expect(buildEpisode(order([line('a', A), line('b', B)]), { baseName: 'unit', revision: 1, ports: fakeEpisodePorts(), loudness: { lufs: -16, truePeakDb: -30 } }))
+      .rejects.toThrow(/could not be brought to -16 LUFS under -30 dBTP: it measures -3\d\.\d LUFS/);
+  });
+
+  it('builds silence as silence', async () => {
+    const quiet = fakeEpisodePorts({ voiceShape: { leadInMs: 300, tailMs: 200, msPerCharacter: 40, level: 0 } });
+    const { map, report } = await buildEpisode(order([line('a', A)]), { baseName: 'unit', revision: 1, ports: quiet });
+    expect(report.gainDb).toBe(0);
+    expect(quiet.encodes).toBe(1);
+    expect(map.audio.durationMs).toBe(700);
+  });
+
+  it('refuses voices too quiet to measure, instead of publishing them as if they were silence', async () => {
+    // Sound, but far under the bottom of the loudness scale: a voice server that answered with next to nothing.
+    const faint = fakeEpisodePorts({ voiceShape: { leadInMs: 300, tailMs: 200, msPerCharacter: 40, level: 0.00005 } });
+    await expect(buildEpisode(order([line('a', A)]), { baseName: 'unit', revision: 1, ports: faint })).rejects.toThrow(/too quiet to set their loudness/);
+    expect(faint.encodes).toBe(0);
   });
 
   it('refuses a file whose encoder moved the sound, since the map would be wrong', async () => {

@@ -45,6 +45,8 @@ export async function checkTimingPair(map: TimingMap, audioAddress: string, audi
   return fingerprint === map.audio.sha256 ? { ok: true } : { ok: false, why: 'wrong-fingerprint', detail: 'The audio file is not the one the map was built for.' };
 }
 
+const AUDIO_UNREACHED = 'The audio file could not be reached. Check the connection.';
+
 /**
  * Loads a pair. The audio must load, or there is nothing to play. A map that
  * is missing, unreadable or built for another file leaves the audio playable
@@ -52,12 +54,16 @@ export async function checkTimingPair(map: TimingMap, audioAddress: string, audi
  */
 export async function loadTimingPair(address: TimingPairAddress, options: { fetch?: typeof fetch; signal?: AbortSignal } = {}): Promise<LoadedTimingPair> {
   const fetchFile = options.fetch ?? fetch;
+  // A request that never reaches its file fails in the browser's own words; the listener is told what happened instead.
+  const unreached = () => undefined;
   const [audioResponse, mapResponse] = await Promise.all([
-    fetchFile(address.audio, { signal: options.signal }),
-    fetchFile(address.map, { signal: options.signal }).catch(() => undefined),
+    fetchFile(address.audio, { signal: options.signal }).catch(unreached),
+    fetchFile(address.map, { signal: options.signal }).catch(unreached),
   ]);
+  if (!audioResponse) throw new Error(AUDIO_UNREACHED);
   if (!audioResponse.ok) throw new Error(`The audio file could not be loaded (${audioResponse.status}).`);
-  const bytes = await audioResponse.arrayBuffer();
+  const bytes = await audioResponse.arrayBuffer().catch(unreached);
+  if (!bytes) throw new Error(AUDIO_UNREACHED);
   const audio = new Blob([bytes], { type: audioResponse.headers.get('content-type')?.split(';')[0] || 'audio/mpeg' });
   const loaded = (check: TimingPairCheck, map?: TimingMap): LoadedTimingPair => ({ address, audio, ...(map ? { map } : {}), check });
   if (!mapResponse?.ok) return loaded({ ok: false, why: 'no-map', detail: 'The Timing Map could not be loaded.' });

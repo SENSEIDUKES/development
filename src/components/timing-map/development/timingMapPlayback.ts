@@ -41,6 +41,12 @@ export interface TimingPlayerReadout {
 }
 
 export interface TimingPlayerSnapshot {
+  /**
+   * How the last pair asked for is doing. While another build of a scene
+   * loads, the one before it plays on and is still what `file`, `check` and
+   * `map` describe. After a failure nothing is on offer: they are absent, and
+   * the place and length read 0.
+   */
   status: 'loading' | 'ready' | 'failed';
   problem?: string;
   /** The audio file's name. */
@@ -94,6 +100,14 @@ export class TimingMapPlayback {
   private loads = 0;
   private status: TimingPlayerSnapshot['status'] = 'loading';
   private problem: string | undefined;
+  /** True after a failure, until a pair is attached: what is still attached is not on offer, and is kept only for the listener's place. */
+  private setAside = false;
+  /**
+   * What a pair just attached does once the browser has read its file: go to
+   * the listener's place, and play on if they were listening. A pause or a
+   * jump of the listener's own before then is the newer wish, and wins.
+   */
+  private handoff: { startMs: number; resume: boolean } | undefined;
   private moving = false;
   private speaking = false;
   /** True from the listener's first play until the narration ends: only then do layers sound. */
@@ -160,9 +174,6 @@ export class TimingMapPlayback {
   async load(address: TimingPairAddress): Promise<void> {
     if (this.disposed) return;
     const turn = ++this.loads;
-    const before = this.map;
-    const placeMs = this.positionMs();
-    const wasPlaying = !this.audio.paused && !this.audio.ended;
     this.status = 'loading';
     this.problem = undefined;
     this.publish();
@@ -176,15 +187,18 @@ export class TimingMapPlayback {
     try {
       pair = await pending;
     } catch (error) {
-      this.loaded.delete(key);
+      if (this.loaded.get(key) === pending) this.loaded.delete(key);
       if (turn !== this.loads || this.disposed) return;
-      this.status = 'failed';
-      this.problem = error instanceof Error ? error.message : 'The audio file could not be loaded.';
-      this.publish();
+      this.fail(error instanceof Error ? error.message : 'The audio file could not be loaded.');
       return;
     }
+    // Only a pair whose map belongs to its file is kept: one that came without its map is asked for again next time, when the map may be there.
+    if (!pair.check.ok && this.loaded.get(key) === pending) this.loaded.delete(key);
     if (turn !== this.loads || this.disposed) return;
-    this.attach(pair, before && pair.check.ok && pair.map ? placeInRebuild(before, pair.map, placeMs) : 0, wasPlaying);
+    // The build before this one played on while this one loaded, so the listener's place is read now, as this one takes over.
+    const before = this.map;
+    const startMs = before && pair.check.ok && pair.map ? placeInRebuild(before, pair.map, this.positionMs()) : 0;
+    this.attach(pair, startMs, !this.audio.paused && !this.audio.ended);
   }
 
   /** Starts the narration. Call it from a tap: it also starts the audio clock the one-off sounds are booked on. */
@@ -197,6 +211,7 @@ export class TimingMapPlayback {
   }
 
   pause(): void {
+    if (this.handoff) this.handoff.resume = false;
     this.audio.pause();
   }
 
@@ -206,6 +221,7 @@ export class TimingMapPlayback {
 
   seekTo(ms: number): void {
     if (this.status !== 'ready') return;
+    if (this.handoff) this.handoff.startMs = 0;
     const end = this.durationMs();
     this.audio.currentTime = Math.min(Math.max(0, ms), end > 0 ? end : ms) / 1000;
     // The element reports the jump a moment later; the page hears of it now, so a dragged scrubber never snaps back.
@@ -224,6 +240,7 @@ export class TimingMapPlayback {
     this.setMoving(false);
     this.setSpeaking(false);
     this.disposed = true;
+    this.handoff = undefined;
     this.scheduler?.dispose();
     this.scheduler = undefined;
     for (const name of MEDIA_EVENTS) this.audio.removeEventListener(name, this.sync);
@@ -271,6 +288,7 @@ export class TimingMapPlayback {
     const previousUrl = this.objectUrl;
     this.objectUrl = URL.createObjectURL(pair.audio);
     this.pair = pair;
+    this.setAside = false;
     this.map = pair.check.ok ? pair.map : undefined;
     const map = this.map;
     this.captions = map ? timingCaptions(map).filter(caption => caption.kind === 'sound') : [];
@@ -300,12 +318,15 @@ export class TimingMapPlayback {
     this.audio.defaultPlaybackRate = rate;
     this.audio.playbackRate = rate;
     if (previousUrl) URL.revokeObjectURL(previousUrl);
+    const handoff = { startMs, resume };
+    this.handoff = handoff;
     const settle = () => {
       this.audio.removeEventListener('loadedmetadata', settle);
-      if (this.pair !== pair) return;
-      // A place to return to is a jump, and the jump brings the layers along; at the start they are asked for here.
-      if (startMs > 0) this.audio.currentTime = startMs / 1000; else this.scheduler?.seek();
-      if (resume) this.play();
+      if (this.handoff !== handoff) return;
+      this.handoff = undefined;
+      // A place to return to is a jump, and the jump brings the layers along; at the start, or where the listener has jumped to meanwhile, they are asked for here.
+      if (handoff.startMs > 0) this.audio.currentTime = handoff.startMs / 1000; else this.scheduler?.seek();
+      if (handoff.resume) this.play();
     };
     this.audio.addEventListener('loadedmetadata', settle);
     this.audio.load();
@@ -385,7 +406,7 @@ export class TimingMapPlayback {
       },
       setLevel: level => { audio.volume = Math.min(1, Math.max(0, level)); },
       setEnabled: enabled => { audio.muted = !enabled; },
-      pause: () => audio.pause(),
+      pause: () => this.pause(),
       resume: () => { if (this.open && !audio.ended) void audio.play().catch(() => undefined); },
     };
   }
@@ -431,10 +452,23 @@ export class TimingMapPlayback {
 
   private readonly onError = (): void => {
     if (!this.audio.currentSrc) return;
-    this.status = 'failed';
-    this.problem = 'This browser could not play the audio file.';
-    this.sync();
+    this.fail('This browser could not play the audio file.');
   };
+
+  /**
+   * The pair asked for did not load, or its file cannot be played. Whatever
+   * is still attached falls silent, so nothing plays that the page offers no
+   * control for; it keeps the listener's place for the build that loads next.
+   */
+  private fail(problem: string): void {
+    this.audio.pause();
+    this.open = false;
+    this.applyLayers();
+    this.setAside = true;
+    this.status = 'failed';
+    this.problem = problem;
+    this.sync();
+  }
 
   private readonly onEnded = (): void => {
     // The mixer's "End of chapter" sleep choice waits for this.
@@ -453,7 +487,7 @@ export class TimingMapPlayback {
   };
 
   private readonly onSoundClock = (): void => {
-    // The audio clock started, stopped or was interrupted: anchor again on whichever clock is running.
+    // The audio clock started, stopped or was interrupted. The scheduler drops what it booked on it and anchors again on whichever clock is running.
     if (this.scheduler?.running) this.startScheduler();
     this.publish();
   };
@@ -533,9 +567,11 @@ export class TimingMapPlayback {
   private publish(always = true): void {
     if (this.disposed) return;
     const audio = this.audio;
-    const durationMs = this.durationMs();
-    const positionMs = Math.min(Math.max(0, this.positionMs()), durationMs || Infinity);
-    const lineId = this.map ? currentLine(this.map, positionMs)?.id : undefined;
+    const offered = !this.setAside;
+    const map = offered ? this.map : undefined;
+    const durationMs = offered ? this.durationMs() : 0;
+    const positionMs = offered ? Math.min(Math.max(0, this.positionMs()), durationMs || Infinity) : 0;
+    const lineId = map ? currentLine(map, positionMs)?.id : undefined;
     // A sound's label shows while it plays, so none shows before the listener has pressed play.
     const captions = this.open ? this.captions.filter(caption => caption.startMs <= positionMs && positionMs < caption.endMs) : [];
     const previous = this.snapshot;
@@ -548,11 +584,11 @@ export class TimingMapPlayback {
     this.snapshot = {
       status: this.status,
       ...(this.problem ? { problem: this.problem } : {}),
-      ...(this.pair ? { file: this.fileName(), check: this.pair.check } : {}),
-      ...(this.map ? { map: this.map } : {}),
+      ...(offered && this.pair ? { file: this.fileName(), check: this.pair.check } : {}),
+      ...(map ? { map } : {}),
       playing: !audio.paused && !audio.ended,
       waiting: !audio.paused && !audio.ended && audio.readyState < 3,
-      ended: audio.ended,
+      ended: offered && audio.ended,
       positionMs,
       durationMs,
       rate: audio.playbackRate,
@@ -565,7 +601,7 @@ export class TimingMapPlayback {
         gapMs: Math.round(clock?.gapMs ?? 0),
         largestGapMs: Math.round(clock?.largestGapMs ?? 0),
         jumps: clock?.jumps ?? 0,
-        ...(Number.isFinite(audio.duration) ? { fileMs: Math.round(audio.duration * 1000) } : {}),
+        ...(offered && Number.isFinite(audio.duration) ? { fileMs: Math.round(audio.duration * 1000) } : {}),
         sounds: this.counts,
         ...(this.last ? { last: this.last } : {}),
       },

@@ -84,6 +84,29 @@ describe('the look-ahead scheduler', () => {
     expect(player.booked[0].cancelled).toBe(true);
     expect(player.live()).toHaveLength(1);
     near(player.live()[0].when, 100.95);
+    // A browser reports one change several times over: the sound is not booked again each time.
+    player.scheduler.rateChanged();
+    player.scheduler.rateChanged();
+    expect(player.booked).toHaveLength(2);
+    expect(player.reports).toHaveLength(2);
+  });
+
+  it('does not book a sound a second time when the speed changes after it was handed to the speakers', () => {
+    const player = fakePlayer({ moments: [moment('gong', 1_000), moment('bell', 1_400)], layers: [] });
+    // Headphones that take 125 ms: the gong is on its way to them from 125 ms before it is heard.
+    player.state.outputDelay = 0.125;
+    player.play();
+    player.pass(900);
+    expect(player.live().map(booking => booking.id)).toEqual(['gong']);
+    // 100 ms before the gong is heard it cannot be taken back, so it is left to play, once.
+    player.state.rate = 1.5;
+    player.scheduler.rateChanged();
+    expect(player.booked).toHaveLength(1);
+    expect(player.booked[0].cancelled).toBe(false);
+    // The bell had not been booked: it is booked at the new speed, 500 ms of narration on.
+    player.pass(400);
+    expect(player.booked.map(booking => booking.id)).toEqual(['gong', 'bell']);
+    near(player.booked[1].when, 100.9 + 0.5 / 1.5, 0.001);
   });
 
   it('cancels everything on pause and books again from where narration resumes', () => {
@@ -104,6 +127,22 @@ describe('the look-ahead scheduler', () => {
     near(player.live()[0].when, player.state.context + 0.05);
   });
 
+  it('drops what it booked when the audio clock changes under the narration, and books it once on the clock that runs', () => {
+    const player = fakePlayer({ moments: [moment('gong', 1_000)], layers: [] });
+    player.play();
+    player.pass(950);
+    expect(player.live().map(booking => booking.id)).toEqual(['gong']);
+    // The audio clock is interrupted and comes back before the gong is due. The narration played on, so the player starts the scheduler again.
+    player.scheduler.start();
+    expect(player.booked[0].cancelled).toBe(true);
+    expect(player.live().map(booking => booking.id)).toEqual(['gong']);
+    near(player.live()[0].when, player.state.context + 0.05);
+    // A sound that had begun on a clock that stopped is not left to finish when that clock runs again.
+    player.pass(100);
+    player.scheduler.start();
+    expect(player.live()).toEqual([]);
+  });
+
   it('lets a sound that is already sounding play out through a stall or the end, but not through a pause', () => {
     const player = fakePlayer({ moments: [moment('gong', 1_000), moment('bell', 1_300)], layers: [] });
     player.play();
@@ -116,6 +155,33 @@ describe('the look-ahead scheduler', () => {
     player.play();
     player.scheduler.halt();
     expect(player.live()).toEqual([]);
+  });
+
+  it('does not replay a sound that had begun, or was on its way to the speakers, when the narration stalls and comes back', () => {
+    const player = fakePlayer({ moments: [moment('gong', 1_000)], layers: [] });
+    player.play();
+    player.pass(1_025);
+    // The narration stalls 25 ms into the gong and comes back at the same place.
+    player.state.playing = false;
+    player.scheduler.hold();
+    player.pass(400);
+    player.play();
+    player.pass(200);
+    expect(player.booked).toHaveLength(1);
+    expect(player.booked[0].cancelled).toBe(false);
+
+    // Headphones that take 200 ms: the stall comes after the gong was handed over and before it is heard.
+    const delayed = fakePlayer({ moments: [moment('gong', 1_000)], layers: [] });
+    delayed.state.outputDelay = 0.2;
+    delayed.play();
+    delayed.pass(900);
+    delayed.state.playing = false;
+    delayed.scheduler.hold();
+    delayed.pass(400);
+    delayed.play();
+    delayed.pass(300);
+    expect(delayed.booked).toHaveLength(1);
+    expect(delayed.booked[0].cancelled).toBe(false);
   });
 
   it('skips one-off sounds a jump passes, and brings in the layer the listener lands in', () => {
@@ -235,6 +301,30 @@ describe('the look-ahead scheduler', () => {
     expect(player.reports.map(report => `${report.moment.id}:${report.outcome}`)).toEqual(['gong:landed', 'bell:booked']);
   });
 
+  it('plays a sound the narration starts on, or a faster speed brings too close, however long the speakers take', () => {
+    const player = fakePlayer({ moments: [moment('gong', 1_000)], layers: [] });
+    // Bluetooth that takes 250 ms: more than the lateness a sound is forgiven when it could have been booked ahead.
+    player.state.outputDelay = 0.25;
+    player.state.media = 1;
+    player.play();
+    expect(player.booked.map(booking => booking.id)).toEqual(['gong']);
+    expect(player.reports.map(report => `${report.moment.id}:${report.outcome}`)).toEqual(['gong:landed']);
+    near(player.reports[0].leadMs, -250, 1e-3);
+
+    // Speakers that take 400 ms. At 2× the gong is 212 ms away, too close to book on time: it plays at once instead of being dropped.
+    const faster = fakePlayer({ moments: [moment('gong', 1_000)], layers: [] });
+    faster.state.outputDelay = 0.4;
+    faster.play();
+    faster.pass(575);
+    expect(faster.reports.map(report => report.outcome)).toEqual(['booked']);
+    faster.state.rate = 2;
+    faster.scheduler.rateChanged();
+    expect(faster.booked[0].cancelled).toBe(true);
+    expect(faster.live().map(booking => booking.id)).toEqual(['gong']);
+    expect(faster.reports.map(report => report.outcome)).toEqual(['booked', 'landed']);
+    near(faster.reports[1].leadMs, -187.5, 1e-3);
+  });
+
   it('books a sound earlier by the time the speakers take to play it', () => {
     const player = fakePlayer({ moments: [moment('gong', 1_000)], layers: [] });
     // Bluetooth headphones: what is handed over now is heard 200 ms from now.
@@ -276,6 +366,33 @@ describe('the look-ahead scheduler', () => {
     player.pass(300);
     expect(player.live().map(booking => booking.id)).toEqual(['gong']);
     near(player.live()[0].when, player.state.context + (1 - player.state.media), 0.002);
+  });
+
+  it('plays a sound again after a jump back past it that it was not told about, and stops the one from before the jump', () => {
+    const player = fakePlayer({ moments: [moment('gong', 1_000), moment('bell', 9_000)], layers: [] });
+    player.play();
+    player.pass(1_500);
+    expect(player.live().map(booking => booking.id)).toEqual(['gong']);
+    // The narration goes back near its start without the scheduler being told.
+    player.state.media = 0.2;
+    player.pass(350);
+    expect(player.scheduler.clock.jumps).toBe(1);
+    expect(player.booked[0].cancelled).toBe(true);
+    player.pass(600);
+    expect(player.live().map(booking => booking.id)).toEqual(['gong']);
+    near(player.live()[0].when, player.state.context + (1 - player.state.media), 0.002);
+  });
+
+  it('does not replay a sound that began while the narration had slipped a little behind the audio clock', () => {
+    const player = fakePlayer({ moments: [moment('gong', 1_000)], layers: [] });
+    player.play();
+    player.pass(800);
+    // The narration falls 100 ms behind. The gong begins on the audio clock's time before the slip is found, a third of a second on.
+    player.state.media -= 0.1;
+    player.pass(600);
+    expect(player.scheduler.clock.jumps).toBe(1);
+    expect(player.booked).toHaveLength(1);
+    expect(player.booked[0].cancelled).toBe(false);
   });
 
   it('ends a layer that ends with the file when narration reaches the end', () => {

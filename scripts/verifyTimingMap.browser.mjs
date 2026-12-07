@@ -9,9 +9,11 @@
  * time, for the moment its line begins; the atmosphere holds for as long as
  * the map says, changes where it says and ends with the file; a jump skips a
  * one-off sound and a jump onto its line plays it; the speed is converted;
- * another revision takes over at the listener's place; closing the stage
- * hands the mixer's atmosphere back; a map handed another file leaves the
- * audio playing alone.
+ * a sound booked before the audio clock is interrupted is heard once when the
+ * clock comes back; a revision that does not arrive stops the scene and
+ * offers to try again; another revision takes over at the listener's place;
+ * closing the stage hands the mixer's atmosphere back; a map handed another
+ * file leaves the audio playing alone.
  *
  * Run against the dev server, or the built app (`npm run preview`) by its
  * address: node scripts/verifyTimingMap.browser.mjs [base URL]
@@ -60,15 +62,34 @@ try {
     await context.addInitScript(() => {
       // Every one-off sound handed to the audio clock, and every media element that plays.
       window.__starts = [];
+      window.__sources = [];
       window.__media = [];
       window.__plays = [];
       // The narration is the newest element playing a file handed over as bytes (a stage that was replaced leaves its own behind).
       window.__narration = () => window.__media.findLast(element => (element.currentSrc || element.src).startsWith('blob:'));
+      // How long a sound handed to this audio clock takes to be heard, read the way the player reads it: sounds are booked that much ahead.
+      const delayOf = clock => {
+        const stamp = clock.getOutputTimestamp?.();
+        if (stamp && stamp.contextTime > 0 && stamp.performanceTime > 0) {
+          const age = (performance.now() - stamp.performanceTime) / 1000;
+          const behind = clock.currentTime - (stamp.contextTime + age);
+          if (age >= 0 && age < 1 && behind >= -0.005 && behind <= 1) return Math.max(0, behind);
+        }
+        return typeof clock.outputLatency === 'number' && clock.outputLatency > 0 && clock.outputLatency <= 1 ? clock.outputLatency : 0;
+      };
       const start = AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start = function (when, ...rest) {
         const narration = window.__narration();
-        window.__starts.push({ when, now: this.context.currentTime, media: narration?.currentTime, rate: narration?.playbackRate });
+        window.__sources.push(this);
+        window.__starts.push({ when, now: this.context.currentTime, delay: delayOf(this.context), media: narration?.currentTime, rate: narration?.playbackRate, cancelled: false });
         return start.call(this, when, ...rest);
+      };
+      // A sound stopped before its time is never heard.
+      const stop = AudioBufferSourceNode.prototype.stop;
+      AudioBufferSourceNode.prototype.stop = function (...rest) {
+        const booked = window.__starts[window.__sources.indexOf(this)];
+        if (booked && this.context.currentTime < booked.when) booked.cancelled = true;
+        return stop.apply(this, rest);
       };
       const play = HTMLMediaElement.prototype.play;
       HTMLMediaElement.prototype.play = function () {
@@ -97,6 +118,7 @@ try {
     const fail = async error => {
       await shot('failure');
       console.error(label, errors, (await stage.innerText().catch(() => '')).slice(0, 1500));
+      console.error('One-off sounds handed to the audio clock:', await starts().catch(() => []));
       throw error;
     };
     try {
@@ -124,10 +146,11 @@ try {
       assert.equal(await playsOf(wind), 1, 'The opening atmosphere started with the narration.');
       let booked = await starts();
       assert.equal(booked.length, 1, 'The gong was handed to the audio clock once.');
-      const onTime = ({ when, now, media, rate: speed }) => {
+      const onTime = ({ when, now, delay, media, rate: speed }) => {
         assert(when >= now, `The gong was booked ahead of the audio clock (${when} ≥ ${now}).`);
-        const expected = now + (gong.atMs / 1000 - media) / speed;
-        assert(Math.abs(when - expected) < 0.12, `The gong was booked for its line’s start (${when} against ${expected}).`);
+        // The player books on the clock as it is heard: what has been handed over, less the output's delay.
+        const expected = now - delay + (gong.atMs / 1000 - media) / speed;
+        assert(Math.abs(when - expected) < 0.12, `The gong was booked for its line’s start (${when} against ${expected}, with ${Math.round(delay * 1000)} ms of output delay).`);
       };
       onTime(booked[0]);
       assert.equal(await page.locator('li[data-current] [data-timing-line]').getAttribute('data-timing-line'), gong.line, 'The line being spoken is lit.');
@@ -174,13 +197,80 @@ try {
       await speed.click();
       assert.equal((await speed.innerText()).trim(), '1×');
 
-      // 8. Another revision takes over at the listener's place: the same line, the same distance in.
+      // 8. The audio clock is interrupted and comes back before a booked sound is due (a call, a locked screen): the sound is heard once.
+      const from = (gong.atMs - 1_800) / 1000;
+      // The scrubber, moved the way a browser moves it, so the page hears of it.
+      await page.getByRole('slider', { name: 'Place in the scene' }).evaluate((input, value) => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, String(value));
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }, Math.round(from * 1000));
+      await page.waitForFunction(([least, most]) => {
+        const narration = window.__narration();
+        return !narration.paused && !narration.seeking && narration.currentTime > least && narration.currentTime < most;
+      }, [from + 0.05, from + 0.6]);
+      // The page goes to the background, so the gong is booked from further away than usual.
+      const heardBefore = (await starts()).length;
+      await page.evaluate(() => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await page.waitForFunction(count => window.__starts.length === count + 1, heardBefore, { timeout: 2_000 });
+      await page.evaluate(async () => {
+        const clock = window.__sources.at(-1).context;
+        await clock.suspend();
+        await new Promise(resolve => { setTimeout(resolve, 150); });
+        await clock.resume();
+        delete document.visibilityState;
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await reaches(gong.atMs / 1000 + 0.3);
+      const again = (await starts()).slice(heardBefore);
+      assert(again[0].when - again[0].now > 1, 'With the page in the background the gong is booked from further away.');
+      assert.deepEqual(again.map(entry => entry.cancelled), [true, false], 'The gong booked on the clock that stopped is dropped, and it is booked once more on the clock that runs.');
+      onTime(again[1]);
+
+      // 9. A revision that does not arrive. While it loads, the one playing can still be paused; when it fails, the scene stops and offers to try again.
+      const moved = second.lines.find(candidate => candidate.text === gongLine.text);
+      const secondAudio = new RegExp(`${second.audio.file.replaceAll('.', '\\.')}$`);
+      let lose;
+      const lost = new Promise(resolve => { lose = resolve; });
+      await context.route(secondAudio, async route => { await lost; await route.abort(); });
+      await reaches(gongLine.startMs / 1000 + 0.8);
+      await page.getByRole('button', { name: 'Later revision' }).click();
+      await page.waitForSelector('[data-timing-stage][data-status="loading"]');
+      assert.equal(await play.getAttribute('aria-label'), 'Pause');
+      assert.equal(await play.isEnabled(), true, 'A revision that plays while another loads can be paused.');
+      lose();
+      await page.waitForSelector('[data-timing-stage][data-status="failed"]');
+      assert.equal(await page.evaluate(() => window.__narration().paused), true, 'The first revision does not play on once the second has failed to load.');
+      assert.equal(await page.locator('[data-timing-line]').count(), 0);
+      assert.match(await status.innerText(), /could not be reached/);
+      assert.equal(await play.isDisabled(), true);
+      await shot('failed');
+      const held = await time();
+      await context.unroute(secondAudio);
+      await page.getByRole('button', { name: 'Try again' }).click();
+      await page.waitForFunction(count => document.querySelector('[data-timing-stage]').dataset.status === 'ready' && document.querySelectorAll('[data-timing-line]').length === count, second.lines.length, { timeout: 15_000 });
+      // It waits for the listener at their place: the same distance into the same line.
+      await page.waitForFunction(at => Math.abs(window.__narration().currentTime - at) < 0.05, moved.startMs / 1000 + held - gongLine.startMs / 1000, { timeout: 5_000 });
+      assert.equal(await page.evaluate(() => window.__narration().paused), true, 'After a failure the scene waits for Play.');
+      // Back to the first revision, playing, for the next step.
+      await page.getByRole('button', { name: 'Earlier revision' }).click();
+      await page.waitForSelector(`[data-timing-revision="${first.revision}"]`);
+      await page.waitForFunction(count => document.querySelector('[data-timing-stage]').dataset.status === 'ready' && document.querySelectorAll('[data-timing-line]').length === count, first.lines.length);
+      await play.click();
+
+      // 10. Another revision takes over at the listener's place: the same line, the same distance in.
       await reaches(gongLine.startMs / 1000 + 0.8);
       const before = await time();
+      // The first revision plays on while the second loads, so the second is known by its own file, not by the time.
+      const outgoing = await page.evaluate(() => window.__narration().currentSrc);
       await page.getByRole('button', { name: 'Later revision' }).click();
       await page.waitForSelector(`[data-timing-revision="${second.revision}"]`);
-      const moved = second.lines.find(candidate => candidate.text === gongLine.text);
-      await page.waitForFunction(at => window.__narration().currentTime >= at && !window.__narration().paused, moved.startMs / 1000, { timeout: 15_000 });
+      await page.waitForFunction(([was, at]) => {
+        const narration = window.__narration();
+        return narration.currentSrc !== was && !narration.paused && narration.currentTime >= at;
+      }, [outgoing, moved.startMs / 1000], { timeout: 15_000 });
       const after = await time();
       const kept = (after - moved.startMs / 1000) - (before - gongLine.startMs / 1000);
       assert(kept > -0.05 && kept < 1.5, `The place was kept across the rebuild (${kept.toFixed(3)} s further into the same line).`);
@@ -192,7 +282,7 @@ try {
       await play.click();
       await shot('revision-2');
 
-      // 9. The levels are the reader's own mixer, with the narration as its Voice.
+      // 11. The levels are the reader's own mixer, with the narration as its Voice.
       if (viewport.width < 900) await page.locator('[data-timing-levels]').click();
       const levels = page.locator('.timing-stage-side');
       await levels.getByText('Sound Cues').first().waitFor();
@@ -201,7 +291,7 @@ try {
       await shot('levels');
       if (viewport.width < 900) await page.locator('[data-timing-levels]').click();
 
-      // 10. Closing the stage hands the mixer's atmosphere back as it was found: the map's were this scene's only.
+      // 12. Closing the stage hands the mixer's atmosphere back as it was found: the map's were this scene's only.
       const MIX = 'workshop.reader.audio-mixer';
       const playing = await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}').atmosphereId, MIX);
       assert(second.layers.some(layer => layer.sound === `atmosphere:${playing}`), `The mixer plays the map’s atmosphere (${playing}).`);
@@ -212,7 +302,7 @@ try {
       await page.waitForSelector('[data-timing-audio-only]');
       await page.waitForFunction(([key, id]) => JSON.parse(localStorage.getItem(key) ?? '{}').atmosphereId === id, [MIX, own], { timeout: 5_000 });
 
-      // 11. A map handed another file is not used: the audio plays alone.
+      // 13. A map handed another file is not used: the audio plays alone.
       assert.match(await status.innerText(), /Audio only/);
       assert.equal(await page.locator('[data-timing-line]').count(), 0);
       const heard = await page.evaluate(() => ({ starts: window.__starts.length, plays: window.__plays.length }));

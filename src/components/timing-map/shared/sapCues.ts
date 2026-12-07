@@ -12,10 +12,16 @@ import type { TimingLayer, TimingMap } from './format';
  * - A layer becomes a time trigger that crossfades the ambience
  *   (`ambience.crossfade`) to the layer's sound.
  *
- * What the bridge cannot do, and the map's own player rules can: the player
- * fires these from its position updates, so a sound can be up to a quarter of
- * a second late; and after a jump back to before a layer change, it keeps the
- * later layer until the change is passed again.
+ * What the bridge cannot do, and the map's own player rules can:
+ *
+ * - The player fires a cue when it next reports where the narration is, so a
+ *   sound is as late as that report is. Nothing is booked ahead on the audio
+ *   clock.
+ * - After a jump back to before a layer change, it keeps the later layer
+ *   until the change is passed again.
+ * - The format can change an atmosphere but not stop one. A layer that ends
+ *   before the file does, with no other layer sounding, plays on; the export
+ *   lists those layers as `unended`.
  */
 
 /** One sound file holding every one-off clip, as player 5.2.0 loads it. Offsets and durations are seconds. */
@@ -35,6 +41,8 @@ export interface SapCueExport {
   manifest: CueManifest;
   /** One-off sounds left out because no clip holds them. */
   missing: string[];
+  /** Live layers whose end the manifest cannot say: they end before the file does with no other live layer sounding, and play on. */
+  unended: string[];
 }
 
 /** The player loads the pack named `default`. */
@@ -56,8 +64,8 @@ export function exportSapCues(map: TimingMap, options: SapCueExportOptions = {})
       replayable: true,
     } });
   }
-  for (const layer of map.layers) {
-    if (layer.render !== 'live') continue;
+  const liveLayers = map.layers.filter(layer => layer.render === 'live');
+  for (const layer of liveLayers) {
     timed.push({ atMs: layer.startMs, cue: {
       id: layer.id,
       trigger: { kind: 'time', at: seconds(layer.startMs) },
@@ -85,5 +93,8 @@ export function exportSapCues(map: TimingMap, options: SapCueExportOptions = {})
       cues: timed.map(({ cue }) => cue),
     },
     missing: [...new Set(missing)],
+    unended: liveLayers
+      .filter(layer => layer.endMs < map.audio.durationMs && !liveLayers.some(other => other !== layer && other.startMs <= layer.endMs && layer.endMs < other.endMs))
+      .map(layer => layer.id),
   };
 }

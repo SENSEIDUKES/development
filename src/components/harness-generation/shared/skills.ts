@@ -1,10 +1,32 @@
+import {
+  CAPA_PROMPT_TOKEN_LIMIT,
+  HARNESS_SKILL_INSTRUCTION_LIMIT,
+  assembleCapaPrompt as assembleCoreCapaPrompt,
+  assembleRequiredSlotSkills,
+  createHarnessSkillCatalog as createCoreHarnessSkillCatalog,
+  freezeHarnessSkillLoadout as freezeCoreHarnessSkillLoadout,
+  harnessSkillKey,
+  isAuthoringHarnessSkill,
+  managedCapaSkillSignature as coreManagedCapaSkillSignature,
+  resolveHarnessSkill,
+  resolveManagedCapaSkills as resolveCoreManagedCapaSkills,
+  validateHarnessSkillManifest as validateCoreHarnessSkillManifest,
+  type CapaSlotDefinition as CoreCapaSlotDefinition,
+} from '@seihouse/harness';
 import { cloneHarnessValue } from './ids';
 import { getSenLanguageLabel, type SenLanguageCode } from '../../../lib/language';
 import { normalizeChapterWritingStyle } from '../../../narrative/readingMode';
 import { HARNESS_CANONICAL_LANGUAGE, buildSelectedTranslationGlossary, presentSelectedTranslationGlossary, resolveTranslationPackage, translationMatchSource, translationTargetLanguage, validateTranslationSkillMetadata } from '../../../narrative/translationSkill';
-import type { CapaPrompt, HarnessSelectedTranslationGlossary, HarnessSkillLoadoutSnapshot, HarnessSkillApplication, HarnessSkillManifest, HarnessSkillReference, HarnessSkillSlotId, HarnessStory, HarnessStoryMode, ImmediateChapterRequest, StoryInformationPacket } from '../../../narrative/generation';
+import type { CapaPrompt, HarnessSelectedTranslationGlossary, HarnessSkillLoadoutSnapshot, HarnessSkillManifest, HarnessSkillSlotId, HarnessStory, HarnessStoryMode, ImmediateChapterRequest, StoryInformationPacket } from '../../../narrative/generation';
 import { SEN_FATE_SURVIVAL_SKILL } from './fateSurvivalSkill';
 import { SEN_READING_MODE_SKILLS } from './readingModeSkills';
+
+export {
+  CAPA_PROMPT_TOKEN_LIMIT,
+  HARNESS_SKILL_INSTRUCTION_LIMIT,
+  harnessSkillKey,
+  resolveHarnessSkill,
+};
 
 /**
  * Which model call reads a CAPA slot's skill: the chapter writer, or the World
@@ -18,32 +40,7 @@ export type CapaSlotReader = 'writer' | 'blueprint';
 /** The story state that fills a managed CAPA slot. */
 export type CapaSlotManager = 'fate-mode' | 'story-language' | 'reading-mode';
 
-export interface CapaSlotDefinition {
-  id: HarnessSkillSlotId;
-  label: string;
-  description: string;
-  /** The model call that reads this slot's skill. */
-  readBy: CapaSlotReader;
-  /**
-   * Which story state fills this slot. A managed slot is never equipped by
-   * hand: loadout freezing resolves it on every chapter call, and the result is
-   * frozen on the attempt like any other skill.
-   * - `fate-mode`: the chapter's Fate mode. Fate Survival loads SEN's Fate
-   *   Survival skill; Regular Reader mode leaves the slot empty.
-   * - `story-language`: the story's Original Language (its Story Language).
-   *   English leaves the slot empty; any other language loads the one installed
-   *   Translation package that writes in it, when one is installed.
-   * - `reading-mode`: the story's Reading Mode. Standard leaves the slot empty;
-   *   each other mode loads SEN's matching bundled skill.
-   */
-  managedBy?: CapaSlotManager;
-  /**
-   * Whether a host may install packages for this slot. Separate from equipping:
-   * Translation packages are installed but never equipped by hand, while the
-   * slots SEN fills with its own bundled skills take no packages at all.
-   */
-  installable: boolean;
-}
+export type CapaSlotDefinition = CoreCapaSlotDefinition<HarnessSkillSlotId, CapaSlotReader, CapaSlotManager>;
 
 /**
  * The CAPA Schema: the single authoritative definition of every CAPA skill
@@ -70,15 +67,6 @@ export const CAPA_WRITER_SLOTS: readonly CapaSlotDefinition[] = CAPA_SCHEMA.filt
 /** The slots the World Blueprint call reads, in assembled order: Origin, World, Arc. */
 export const CAPA_BLUEPRINT_SLOTS: readonly CapaSlotDefinition[] = CAPA_SCHEMA.filter(slot => slot.readBy === 'blueprint');
 
-
-const HARNESS_SKILL_APPLICATIONS: readonly HarnessSkillApplication[] = [
-  'generation',
-  'post-commit',
-  'reader',
-];
-
-export const harnessSkillKey = (reference: HarnessSkillReference) => `${reference.id}@${reference.version}`;
-
 const MANAGED_SLOT_REASONS: Record<CapaSlotManager, string> = {
   'fate-mode': 'The Fate slot follows the story\'s Fate mode: Fate Survival loads its skill on every chapter, and Regular Reader mode leaves it empty.',
   'story-language': 'The Translation slot follows the story\'s Story Language: a non-English story loads that language\'s installed writing package on every chapter, and an English story leaves it empty.',
@@ -91,59 +79,22 @@ export const managedCapaSlotReason = (slot: HarnessSkillSlotId) => {
   return manager ? MANAGED_SLOT_REASONS[manager] : undefined;
 };
 
-export const HARNESS_SKILL_INSTRUCTION_LIMIT = 16_000;
-
-const nonEmpty = (value: string, label: string) => {
-  if (!value.trim()) throw new Error(`Harness skill ${label} cannot be empty.`);
-};
-
 export const validateHarnessSkillManifest = (manifest: HarnessSkillManifest): HarnessSkillManifest => {
-  nonEmpty(manifest.id, 'id');
-  nonEmpty(manifest.version, 'version');
-  nonEmpty(manifest.name, 'name');
-  nonEmpty(manifest.description, 'description');
-  if (!CAPA_SCHEMA.some(slot => slot.id === manifest.slot)) {
-    throw new Error(`Harness skill ${manifest.name} uses an unsupported slot.`);
-  }
-  if (!Array.isArray(manifest.applications) || !manifest.applications.length) {
-    throw new Error(`Harness skill ${manifest.name} must declare at least one application.`);
-  }
-  if (manifest.applications.some(application => !HARNESS_SKILL_APPLICATIONS.includes(application))) {
-    throw new Error(`Harness skill ${manifest.name} declares an unsupported application.`);
-  }
-  if (manifest.applications.includes('generation') && !manifest.instructions?.trim()) {
-    throw new Error(`Generation skill ${manifest.name} must include model instructions.`);
-  }
-  if ((manifest.instructions?.length ?? 0) > HARNESS_SKILL_INSTRUCTION_LIMIT) {
-    throw new Error(`Harness skill instructions exceed ${HARNESS_SKILL_INSTRUCTION_LIMIT} characters.`);
-  }
+  const validated = validateCoreHarnessSkillManifest(manifest, CAPA_SCHEMA);
   // Translation metadata is structural and slot-exclusive: a Translation skill
   // must declare exactly one target language, and no other slot may declare one.
-  if (manifest.slot === 'translation') {
-    const translation = validateTranslationSkillMetadata(manifest.translation, manifest.name);
-    return cloneHarnessValue({ ...manifest, instructions: manifest.instructions?.trim(), translation });
+  if (validated.slot === 'translation') {
+    const translation = validateTranslationSkillMetadata(validated.translation, validated.name);
+    return cloneHarnessValue({ ...validated, translation });
   }
-  if (manifest.translation !== undefined) {
-    throw new Error(`Harness skill ${manifest.name} occupies the ${manifest.slot} slot and cannot declare Translation metadata.`);
+  if (validated.translation !== undefined) {
+    throw new Error(`Harness skill ${validated.name} occupies the ${validated.slot} slot and cannot declare Translation metadata.`);
   }
-  return cloneHarnessValue({ ...manifest, instructions: manifest.instructions?.trim() });
+  return validated;
 };
 
-export const createHarnessSkillCatalog = (manifests: HarnessSkillManifest[]) => {
-  const catalog = new Map<string, HarnessSkillManifest>();
-  for (const source of manifests) {
-    const manifest = validateHarnessSkillManifest(source);
-    const key = harnessSkillKey(manifest);
-    if (catalog.has(key)) throw new Error(`Harness skill ${key} was installed more than once.`);
-    catalog.set(key, manifest);
-  }
-  return catalog;
-};
-
-export const resolveHarnessSkill = (
-  catalog: ReadonlyMap<string, HarnessSkillManifest>,
-  reference: HarnessSkillReference,
-) => catalog.get(harnessSkillKey(reference));
+export const createHarnessSkillCatalog = (manifests: HarnessSkillManifest[]) =>
+  createCoreHarnessSkillCatalog(manifests, CAPA_SCHEMA, validateHarnessSkillManifest);
 
 /** How a story's Story Language is written, given the host's installed packages. */
 export type StoryLanguagePackage =
@@ -216,13 +167,8 @@ export const resolveManagedCapaSkills = (
   story: HarnessStory,
   catalog: ReadonlyMap<string, HarnessSkillManifest>,
   fateMode: HarnessStoryMode = 'regular',
-): Partial<Record<HarnessSkillSlotId, HarnessSkillManifest>> => Object.fromEntries(
-  CAPA_SCHEMA.flatMap(slot => {
-    if (!slot.managedBy) return [];
-    const skill = resolveManagedSkill(slot.managedBy, story, catalog, fateMode);
-    return skill ? [[slot.id, skill]] : [];
-  }),
-);
+): Partial<Record<HarnessSkillSlotId, HarnessSkillManifest>> =>
+  resolveCoreManagedCapaSkills(CAPA_SCHEMA, manager => resolveManagedSkill(manager, story, catalog, fateMode));
 
 /**
  * One comparable line for the managed slots of a skill list (a frozen CAPA
@@ -230,10 +176,7 @@ export const resolveManagedCapaSkills = (
  * load the same managed skills at the same versions.
  */
 export const managedCapaSkillSignature = (skills: ReadonlyArray<Pick<HarnessSkillManifest, 'id' | 'version' | 'slot'>>) =>
-  CAPA_SCHEMA.filter(slot => slot.managedBy).map(slot => {
-    const skill = skills.find(entry => entry.slot === slot.id);
-    return `${slot.id}=${skill ? harnessSkillKey(skill) : 'none'}`;
-  }).join('|');
+  coreManagedCapaSkillSignature(CAPA_SCHEMA, skills);
 
 export const freezeHarnessSkillLoadout = (
   story: HarnessStory,
@@ -242,40 +185,18 @@ export const freezeHarnessSkillLoadout = (
   /** The Fate mode of the chapter being frozen. Fate Survival loads its skill into the Fate slot. */
   fateMode: HarnessStoryMode = 'regular',
 ): HarnessSkillLoadoutSnapshot => {
-  const unsupportedSlot = Object.keys(story.skillLoadout ?? {})
-    .find(slot => !CAPA_WRITER_SLOTS.some(definition => definition.id === slot));
-  if (unsupportedSlot) {
-    throw new Error(`${unsupportedSlot} is not a supported CAPA skill slot.`);
-  }
-  const managed = resolveManagedCapaSkills(story, catalog, fateMode);
-  const skills = CAPA_WRITER_SLOTS.flatMap(slot => {
-    // A managed slot ignores the story's loadout: story state decides it.
-    if (slot.managedBy) {
-      const skill = managed[slot.id];
-      return skill ? [cloneHarnessValue(skill)] : [];
-    }
-    const reference = story.skillLoadout?.[slot.id];
-    if (!reference) return [];
-    const manifest = resolveHarnessSkill(catalog, reference);
-    if (!manifest) {
-      throw new Error(`${slot.label} skill ${harnessSkillKey(reference)} is equipped but is not installed. Reinstall it or empty that slot before generating.`);
-    }
-    if (manifest.slot !== slot.id) {
-      throw new Error(`${manifest.name} cannot run from the ${slot.label} slot.`);
-    }
-    return [cloneHarnessValue(manifest)];
+  const snapshot = freezeCoreHarnessSkillLoadout({
+    slots: CAPA_WRITER_SLOTS,
+    equipped: story.skillLoadout,
+    catalog,
+    capturedAt,
+    resolveManaged: manager => resolveManagedSkill(manager, story, catalog, fateMode),
   });
-  if (!skills.some(skill => skill.slot === 'author' && skill.applications.includes('generation'))) {
+  if (!snapshot.skills.some(skill => skill.slot === 'author' && skill.applications.includes('generation'))) {
     throw new Error('Equip an installed Author skill before generating a chapter.');
   }
-  return { skills, capturedAt, originalLanguage: story.originalLanguage };
+  return { ...snapshot, originalLanguage: story.originalLanguage };
 };
-
-/**
- * A soft ceiling on the assembled authoring instruction. Story Information has
- * its own selection budget; CAPA never spends it.
- */
-export const CAPA_PROMPT_TOKEN_LIMIT = 6_000;
 
 /**
  * Permanent HARNESS authority appended after the replaceable CAPA Skills, only
@@ -313,12 +234,6 @@ export const buildHarnessOfficialOutputRequirements = (input: {
   ].join('\n\n');
 };
 
-const slotDefinition = (slot: HarnessSkillSlotId) => CAPA_SCHEMA.find(definition => definition.id === slot)!;
-const slotLabel = (slot: HarnessSkillSlotId) => slotDefinition(slot).label;
-
-const isAuthoringSkill = (skill: HarnessSkillManifest) =>
-  skill.applications.includes('generation') && Boolean(skill.instructions?.trim());
-
 /**
  * Assembles the CAPA Prompt: every equipped generation skill that writes,
  * Author first, once each, in CAPA Schema order, then the official
@@ -339,12 +254,12 @@ export const assembleCapaPrompt = (
     throw new Error(`${unsupportedSkill.slot} is not a supported CAPA skill slot.`);
   }
   const ordered = CAPA_WRITER_SLOTS.flatMap(slot => loadout.skills.filter(skill => skill.slot === slot.id));
-  const author = ordered.find(skill => skill.slot === 'author' && isAuthoringSkill(skill));
+  const author = ordered.find(skill => skill.slot === 'author' && isAuthoringHarnessSkill(skill));
   if (!author) throw new Error('Harness Generation requires an equipped Author skill.');
 
   // The glossary is selected against the already-frozen generation inputs, so
   // the reference below is exactly what this attempt replays with.
-  const translationSkill = ordered.find(skill => skill.slot === 'translation' && isAuthoringSkill(skill));
+  const translationSkill = ordered.find(skill => skill.slot === 'translation' && isAuthoringHarnessSkill(skill));
   const translationGlossary: HarnessSelectedTranslationGlossary | undefined =
     translationSkill && generationInputs
       ? buildSelectedTranslationGlossary(translationSkill, translationMatchSource(
@@ -353,41 +268,45 @@ export const assembleCapaPrompt = (
         ))
       : undefined;
 
-  const authoring = ordered.filter(isAuthoringSkill);
-  const sections = authoring.map(skill => [
-    `CAPA SKILL [${slotLabel(skill.slot)}] — ${skill.name} v${skill.version}`,
-    skill.instructions!.trim(),
-    // The selected reference belongs to the Translation section, not its own.
-    ...(skill === translationSkill && translationGlossary
-      ? [presentSelectedTranslationGlossary(translationGlossary)]
-      : []),
-  ].join('\n'));
   // The official requirements travel only when a reader-facing adapter is
   // loaded or the story is not written in English.
   const officialRequirements = buildHarnessOfficialOutputRequirements({
     originalLanguage: loadout.originalLanguage,
-    accessibility: ordered.some(skill => skill.slot === 'accessibility' && isAuthoringSkill(skill)),
+    accessibility: ordered.some(skill => skill.slot === 'accessibility' && isAuthoringHarnessSkill(skill)),
     translation: Boolean(translationSkill),
   });
-  const text = [...sections, ...(officialRequirements ? [officialRequirements] : [])].join('\n\n');
-  const estimatedTokens = Math.max(1, Math.ceil(text.length / 4));
-  if (estimatedTokens > CAPA_PROMPT_TOKEN_LIMIT) {
-    throw new Error('Equipped skills exceed the CAPA Prompt budget. Empty a skill slot, install shorter instructions, or narrow the Translation glossary.');
-  }
+
+  const assembled = assembleCoreCapaPrompt({
+    slots: CAPA_WRITER_SLOTS,
+    loadout,
+    // The selected reference belongs to the Translation section, not its own.
+    extraSectionText: skill =>
+      skill === translationSkill && translationGlossary
+        ? presentSelectedTranslationGlossary(translationGlossary)
+        : undefined,
+    afterSkillsText: officialRequirements,
+    tokenLimit: CAPA_PROMPT_TOKEN_LIMIT,
+    budgetExceededMessage: 'Equipped skills exceed the CAPA Prompt budget. Empty a skill slot, install shorter instructions, or narrow the Translation glossary.',
+  });
+
   return {
-    capturedAt: loadout.capturedAt,
-    skills: ordered.map(skill => ({
-      id: skill.id,
-      version: skill.version,
-      name: skill.name,
-      slot: skill.slot,
-      applications: [...skill.applications],
-      authoring: isAuthoringSkill(skill),
-      ...(translationTargetLanguage(skill) ? { targetLanguage: translationTargetLanguage(skill) } : {}),
-      ...(skill.source ? { source: cloneHarnessValue(skill.source) } : {}),
-    })),
-    text,
-    estimatedTokens,
+    capturedAt: assembled.capturedAt,
+    skills: ordered.map((skill, index) => {
+      const base = assembled.skills[index];
+      const targetLanguage = translationTargetLanguage(skill);
+      return {
+        id: base.id,
+        version: base.version,
+        name: base.name,
+        slot: base.slot,
+        applications: base.applications,
+        authoring: base.authoring,
+        ...(targetLanguage ? { targetLanguage } : {}),
+        ...(base.source ? { source: base.source } : {}),
+      };
+    }),
+    text: assembled.text,
+    estimatedTokens: assembled.estimatedTokens,
     ...(translationGlossary ? { translationGlossary: cloneHarnessValue(translationGlossary) } : {}),
   };
 };
@@ -400,15 +319,12 @@ export const assembleCapaPrompt = (
  * Blueprint's permanent rules follow these in its own prompt and are never a
  * skill.
  */
-export const assembleBlueprintSkills = (skills: readonly HarnessSkillManifest[]): string => {
-  const misplaced = skills.find(skill => !CAPA_BLUEPRINT_SLOTS.some(slot => slot.id === skill.slot));
-  if (misplaced) throw new Error(`${misplaced.name} is not a World Blueprint skill.`);
-  return CAPA_BLUEPRINT_SLOTS.map(slot => {
-    const filling = skills.filter(skill => skill.slot === slot.id);
-    if (filling.length !== 1) throw new Error(`The World Blueprint needs exactly one ${slot.label} skill.`);
-    const [skill] = filling;
-    validateHarnessSkillManifest(skill);
-    if (!isAuthoringSkill(skill)) throw new Error(`${skill.name} has no instructions for the World Blueprint.`);
-    return `[${slot.label}] ${skill.name} ${skill.version}\n${skill.instructions!.trim()}`;
-  }).join('\n\n');
-};
+export const assembleBlueprintSkills = (skills: readonly HarnessSkillManifest[]): string =>
+  assembleRequiredSlotSkills({
+    slots: CAPA_BLUEPRINT_SLOTS,
+    skills,
+    validate: validateHarnessSkillManifest,
+    misplacedSkillMessage: skill => `${skill.name} is not a World Blueprint skill.`,
+    wrongSlotCountMessage: slot => `The World Blueprint needs exactly one ${slot.label} skill.`,
+    missingInstructionsMessage: skill => `${skill.name} has no instructions for the World Blueprint.`,
+  });

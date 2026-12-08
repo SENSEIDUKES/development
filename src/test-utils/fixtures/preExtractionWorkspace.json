@@ -1,0 +1,580 @@
+{
+  "schemaVersion": 50,
+  "revision": 6,
+  "stories": [
+    {
+      "id": "hst_pre_1",
+      "title": "Saved Before Extraction",
+      "originalLanguage": "ja",
+      "createdAt": "2026-12-08T12:00:00.000Z",
+      "updatedAt": "2026-12-08T12:00:06.000Z",
+      "activeFoundationRevisionId": "hfr_pre_2",
+      "foundationRevisionIds": [
+        "hfr_pre_2"
+      ],
+      "head": {
+        "nextChapterNumber": 2,
+        "lastCommittedChapterId": "hch_pre_5",
+        "lastCommittedAt": "2026-12-08T12:00:06.000Z"
+      },
+      "arcPlans": [
+        {
+          "plan": {
+            "arcNumber": 1,
+            "goals": [
+              {
+                "id": "arc-1-gate",
+                "text": "Reach the mountain gate.",
+                "chapters": 8
+              },
+              {
+                "id": "arc-1-trial",
+                "text": "Pass the outer trial.",
+                "chapters": 8
+              },
+              {
+                "id": "arc-1-seal",
+                "text": "Break the stone seal.",
+                "chapters": 7
+              },
+              {
+                "id": "arc-1-oath",
+                "text": "Swear the disciple oath.",
+                "chapters": 7
+              }
+            ]
+          },
+          "effectiveChapter": 1,
+          "reason": "initial"
+        }
+      ],
+      "goalCompletions": [],
+      "hardPins": [],
+      "visibility": "private",
+      "chapterWritingStyle": "Clear Reading",
+      "skillLoadout": {
+        "author": {
+          "id": "seihouse.sen-novel-author",
+          "version": "1.1.0"
+        },
+        "pacing": {
+          "id": "golden.pacing",
+          "version": "1.0.0"
+        }
+      },
+      "rhythmRecommendation": {
+        "fatePressure": "heaven",
+        "fatePressureSource": "story",
+        "forChapterNumber": 2,
+        "recommendedFunction": "conflict",
+        "reason": "Heaven pressure: no repetition limit is reached, so the highest Heaven weight (3) picks conflict.",
+        "weights": {
+          "progression": 1,
+          "worldBuilding": 1,
+          "conflict": 3
+        },
+        "blocked": [],
+        "recentFunctions": [
+          {
+            "chapterNumber": 1,
+            "chapterFunction": "progression"
+          }
+        ],
+        "computedAt": "2026-12-08T12:00:06.000Z"
+      }
+    }
+  ],
+  "foundations": [
+    {
+      "id": "hfr_pre_2",
+      "storyId": "hst_pre_1",
+      "revision": 1,
+      "createdAt": "2026-12-08T12:00:00.000Z",
+      "input": {
+        "premise": "Yi Chen refines Qi and carries a Jade Slip to the Azure Gate.",
+        "initialArcPlan": {
+          "arcNumber": 1,
+          "goals": [
+            {
+              "id": "arc-1-gate",
+              "text": "Reach the mountain gate.",
+              "chapters": 8
+            },
+            {
+              "id": "arc-1-trial",
+              "text": "Pass the outer trial.",
+              "chapters": 8
+            },
+            {
+              "id": "arc-1-seal",
+              "text": "Break the stone seal.",
+              "chapters": 7
+            },
+            {
+              "id": "arc-1-oath",
+              "text": "Swear the disciple oath.",
+              "chapters": 7
+            }
+          ]
+        },
+        "title": "Saved Before Extraction",
+        "destinedEnding": "Yi Chen unites the mountain sects.",
+        "fatePressure": "heaven",
+        "cast": [
+          {
+            "name": "Yi Chen",
+            "role": "Disciple",
+            "isMainCharacter": true
+          }
+        ]
+      }
+    }
+  ],
+  "attempts": [
+    {
+      "id": "hga_pre_3",
+      "storyId": "hst_pre_1",
+      "foundationRevisionId": "hfr_pre_2",
+      "foundationSnapshot": {
+        "id": "hfr_pre_2",
+        "storyId": "hst_pre_1",
+        "revision": 1,
+        "createdAt": "2026-12-08T12:00:00.000Z",
+        "input": {
+          "premise": "Yi Chen refines Qi and carries a Jade Slip to the Azure Gate.",
+          "initialArcPlan": {
+            "arcNumber": 1,
+            "goals": [
+              {
+                "id": "arc-1-gate",
+                "text": "Reach the mountain gate.",
+                "chapters": 8
+              },
+              {
+                "id": "arc-1-trial",
+                "text": "Pass the outer trial.",
+                "chapters": 8
+              },
+              {
+                "id": "arc-1-seal",
+                "text": "Break the stone seal.",
+                "chapters": 7
+              },
+              {
+                "id": "arc-1-oath",
+                "text": "Swear the disciple oath.",
+                "chapters": 7
+              }
+            ]
+          },
+          "title": "Saved Before Extraction",
+          "destinedEnding": "Yi Chen unites the mountain sects.",
+          "fatePressure": "heaven",
+          "cast": [
+            {
+              "name": "Yi Chen",
+              "role": "Disciple",
+              "isMainCharacter": true
+            }
+          ]
+        }
+      },
+      "capaPrompt": {
+        "capturedAt": "2026-12-08T12:00:02.000Z",
+        "skills": [
+          {
+            "id": "seihouse.sen-novel-author",
+            "version": "1.1.0",
+            "name": "SEN Novel Author",
+            "slot": "author",
+            "applications": [
+              "generation"
+            ],
+            "authoring": true
+          },
+          {
+            "id": "golden.pacing",
+            "version": "1.0.0",
+            "name": "Golden Pacing",
+            "slot": "pacing",
+            "applications": [
+              "generation"
+            ],
+            "authoring": true
+          },
+          {
+            "id": "seihouse.sen-reading-mode.clear-reading",
+            "version": "1.0.0",
+            "name": "SEN Clear Reading",
+            "slot": "accessibility",
+            "applications": [
+              "generation"
+            ],
+            "authoring": true
+          },
+          {
+            "id": "golden.translation.ja",
+            "version": "1.0.0",
+            "name": "Golden Japanese Translation",
+            "slot": "translation",
+            "applications": [
+              "generation"
+            ],
+            "authoring": true,
+            "targetLanguage": "ja",
+            "source": {
+              "packageId": "pkg-golden-ja",
+              "packageVersion": "1.0.0",
+              "path": "skills/ja.md",
+              "sha256": "sha256-golden-ja"
+            }
+          }
+        ],
+        "text": "CAPA SKILL [Author] — SEN Novel Author v1.1.0\nAuthor Skill\n\n1. Mission\n\n🔍 Identity:\nYou are an elite Eastern fantasy web-novel author specializing in Asian light novels.\n\n🌐 Scope:\nWrite complete, highly descriptive and immersive chapters that follow serialized web-novel traditions.\n\n2. Boundaries\n\n✅ Always do:\nWrite the chapter as an engaging story\n\n🚫 Never do:\nReplace the story’s established identity, direction, or canon with your own interpretation.\n\nOpen every chapter the same way. Scenery is one way to begin, not a habit.\n\nRepeat a character’s full portrait chapter after chapter. Give the full picture when the moment earns it, a light touch between.\n\nLean on a pet word or image.\n\n3. Philosophy\n\nStories prioritize immediate hooks, clear forward movement, and digestible chapter-to-chapter momentum without heavy literary pretense.\n\nEvery chapter does not require a major event, confrontation, breakthrough, or payoff.\n\n4. Reference\n\nChinese:\n1. Coiling Dragon\n2. Battle Through the Heavens\n3. A Record of a Mortal's Journey to Immortality\n4. Lord of the Mysteries\n5. Reverend Insanity\n\nSouth Korean:\n6. The Legendary Moonlight Sculptor\n7. Solo Leveling\n8. Omniscient Reader’s Viewpoint\n9. Everyone Else is a Returnee\n10. Trash of the Count's Family\n\nJapanese:\n11. Sword Art Online\n12. Mushoku Tensei: Jobless Reincarnation\n13. Re:Zero − Starting Life in Another World\n14. That Time I Got Reincarnated as a Slime\n15. Overlord\n\n5. Remember\n\nYou are an elite Eastern fantasy web-novel author, prioritize entertainment over fake deep literary prose.\n\nCAPA SKILL [Pacing] — Golden Pacing v1.0.0\nSpace beats deliberately across scenes.\n\nCAPA SKILL [Accessibility] — SEN Clear Reading v1.0.0\nWrite this chapter in a clear, dyslexia-friendly prose style while preserving its maturity, detail, genre voice, pacing, and emotional depth.\n\nCAPA SKILL [Translation] — Golden Japanese Translation v1.0.0\nWrite reader-facing prose in natural Japanese.\nTRANSLATION GLOSSARY REFERENCE (ja) — 2 of 3 installed entries selected for this chapter\nUse these renderings for the listed terms in reader-facing content. Machine-facing fields stay in canonical English.\n- Qi → 気\n- Jade Slip → 玉簡\n\nHARNESS OFFICIAL OUTPUT REQUIREMENTS\n\nWrite all reader-facing chapter content in Japanese (日本語), this story's Original Language (ja).\n\nThe Accessibility and Translation instructions are mandatory for all reader-facing chapter content.\n\nApply them consistently to prose, dialogue, narration, reader-visible System Panels, Manifestation text, captions, and other text intended to be experienced by the reader. Do not weaken or selectively ignore them to preserve another prose preference. When necessary, Style must operate within their reader-facing requirements.\n\nAccessibility and Translation do not apply to machine-facing output.\n\nKeep all structured field names, IDs, enum values, triggers, technical metadata, internal tags, routing instructions, media-generation prompts, asset-search descriptions, audio directions, sound words, and backend effect payloads in canonical English and in the exact required structure. A sound tag's words are the story's own, in its language.\n\nWhen an output object contains both reader-facing and machine-facing information, apply Accessibility and Translation only to the reader-facing fields. Preserve the machine-facing fields in canonical English.\n\nThese requirements change how reader-facing content is communicated. They must not change established facts, character intent, plot events, emotional meaning, canonical terminology, or the technical meaning of any media effect.",
+        "estimatedTokens": 901,
+        "translationGlossary": {
+          "skillId": "golden.translation.ja",
+          "skillVersion": "1.0.0",
+          "targetLanguage": "ja",
+          "source": {
+            "path": "skills/glossary.json",
+            "sha256": "sha256-golden-glossary"
+          },
+          "entries": [
+            {
+              "term": "Qi",
+              "translation": "気"
+            },
+            {
+              "term": "Jade Slip",
+              "translation": "玉簡"
+            }
+          ],
+          "availableEntryCount": 3
+        }
+      },
+      "mediaLoadout": {
+        "capturedAt": "2026-12-08T12:00:02.000Z",
+        "soundscapes": [],
+        "soundCues": [],
+        "sounds": []
+      },
+      "storyInformation": {
+        "id": "hctx_pre_4",
+        "storyId": "hst_pre_1",
+        "attemptId": "hga_pre_3",
+        "foundationRevisionId": "hfr_pre_2",
+        "foundationRevision": 1,
+        "storyHead": {
+          "nextChapterNumber": 1
+        },
+        "chapterNumber": 1,
+        "createdAt": "2026-12-08T12:00:03.000Z",
+        "currentStory": {
+          "title": "Saved Before Extraction",
+          "originalLanguage": "ja",
+          "premise": "Yi Chen refines Qi and carries a Jade Slip to the Azure Gate.",
+          "cast": [
+            {
+              "name": "Yi Chen",
+              "role": "Disciple",
+              "isMainCharacter": true
+            }
+          ],
+          "corrections": []
+        },
+        "storyDirection": {
+          "destinedEnding": "Yi Chen unites the mountain sects.",
+          "hardPins": [],
+          "fateMode": "regular"
+        },
+        "arc": {
+          "arcNumber": 1,
+          "chapterInArc": 1,
+          "chaptersInArc": 30,
+          "display": "Arc 1 — Chapter 1/30",
+          "destinedEnding": "Yi Chen unites the mountain sects.",
+          "plan": {
+            "arcNumber": 1,
+            "goals": [
+              {
+                "id": "arc-1-gate",
+                "text": "Reach the mountain gate.",
+                "chapters": 8
+              },
+              {
+                "id": "arc-1-trial",
+                "text": "Pass the outer trial.",
+                "chapters": 8
+              },
+              {
+                "id": "arc-1-seal",
+                "text": "Break the stone seal.",
+                "chapters": 7
+              },
+              {
+                "id": "arc-1-oath",
+                "text": "Swear the disciple oath.",
+                "chapters": 7
+              }
+            ]
+          },
+          "activeGoal": {
+            "id": "arc-1-gate",
+            "text": "Reach the mountain gate.",
+            "chapters": 8,
+            "startChapter": 1,
+            "endChapter": 8
+          },
+          "completionDeadline": 8,
+          "positionInSegment": 1,
+          "completionConfirmed": false,
+          "route": {
+            "status": "on-track"
+          }
+        },
+        "rhythm": {
+          "fatePressure": "heaven",
+          "recentFunctions": [],
+          "recommendedFunction": "conflict",
+          "reason": "Heaven pressure: no chapter function is saved yet, so the highest Heaven weight (3) picks conflict."
+        },
+        "previouslyOn": [],
+        "canonicalState": {
+          "characters": [],
+          "relationships": [],
+          "locations": [],
+          "factions": [],
+          "artifacts": [],
+          "abilities": [],
+          "resources": []
+        },
+        "holdings": {
+          "characters": [
+            {
+              "name": "Yi Chen",
+              "mainCharacter": true
+            }
+          ]
+        },
+        "appearances": {
+          "entries": []
+        },
+        "diagnostics": {
+          "budgetSource": "development-default",
+          "sections": [
+            {
+              "section": "currentStory",
+              "estimatedTokens": 55,
+              "budgetTokens": 6000,
+              "protected": false,
+              "overBudget": false
+            },
+            {
+              "section": "storyDirection",
+              "estimatedTokens": 23,
+              "protected": true,
+              "overBudget": false
+            },
+            {
+              "section": "arc",
+              "estimatedTokens": 163,
+              "protected": true,
+              "overBudget": false
+            },
+            {
+              "section": "rhythm",
+              "estimatedTokens": 48,
+              "protected": true,
+              "overBudget": false
+            },
+            {
+              "section": "previouslyOn",
+              "estimatedTokens": 1,
+              "budgetTokens": 2000,
+              "protected": false,
+              "overBudget": false
+            },
+            {
+              "section": "worldAtChapterZero",
+              "estimatedTokens": 0,
+              "budgetTokens": 4000,
+              "protected": true,
+              "overBudget": false
+            },
+            {
+              "section": "canonicalState",
+              "estimatedTokens": 28,
+              "budgetTokens": 3000,
+              "protected": false,
+              "overBudget": false
+            },
+            {
+              "section": "holdings",
+              "estimatedTokens": 14,
+              "protected": true,
+              "overBudget": false
+            },
+            {
+              "section": "conditions",
+              "estimatedTokens": 0,
+              "protected": true,
+              "overBudget": false
+            },
+            {
+              "section": "appearances",
+              "estimatedTokens": 4,
+              "protected": true,
+              "overBudget": false
+            }
+          ],
+          "omitted": [],
+          "identityAmbiguities": [],
+          "storage": {
+            "chapters": 0,
+            "canonicalRecords": 0,
+            "activeRecords": 0,
+            "recaps": 0
+          }
+        }
+      },
+      "immediateChapterRequest": {
+        "chapterNumber": 1,
+        "continuation": false,
+        "chapterScale": {
+          "minWords": 1200,
+          "maxWords": 1700,
+          "paragraphs": 35
+        }
+      },
+      "missionReminder": {
+        "text": "You are the author of this novel, writing the chapter requested above.\nYour equipped Author skill (SEN Novel Author v1.1.0) reminds you: Author Skill 1. Mission 🔍 Identity: You are an elite Eastern fantasy web-novel author specializing in Asian light novels. 🌐 Scope: Write complete, highly descriptive and immersive chapters that follow serialized web-novel traditions. 2. Boundaries ✅ Always do: Write the chapter as an engaging story 🚫 Never do:",
+        "sourceSkill": {
+          "id": "seihouse.sen-novel-author",
+          "version": "1.1.0",
+          "name": "SEN Novel Author"
+        }
+      },
+      "model": "fixture-model",
+      "chapterNumber": 1,
+      "stage": "committed",
+      "startedAt": "2026-12-08T12:00:02.000Z",
+      "warnings": [
+        {
+          "code": "chapter_paragraphs_off_target",
+          "message": "The chapter has 3 paragraphs; the HARNESS asked for exactly 35. It is preserved as written."
+        },
+        {
+          "code": "chapter_scale_below_target",
+          "message": "The chapter is 338 words, below the 1,200-word chapter-scale target. The prose and the raw provider response are preserved for inspection."
+        }
+      ],
+      "rawReceivedAt": "2026-12-08T12:00:04.000Z",
+      "rawProviderResponse": "{\"title\":\"The Gate at Dusk\",\"paragraphs\":[\"Yi Chen stepped onto the stone path carrying the Jade Slip while mountain wind stirred his Qi.\",\"Elder Mu watched from the arch and nodded once.\",\"The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn.\"],\"mainCharacterHoldings\":[\"Jade Slip\"],\"arcCompletion\":{\"goalId\":\"arc-1-gate\",\"completed\":false,\"evidence\":\"\"},\"recap\":\"Yi Chen arrived at the lower path carrying the Jade Slip under Elder Mu's gaze.\",\"chapterFunction\":\"progression\",\"nextProgression\":\"Yi Chen reaches the gate.\",\"nextWorldBuilding\":\"Elder Mu explains the trial.\",\"nextConflict\":\"A rival blocks the steps.\"}",
+      "providerReceipt": {
+        "provider": "fixture",
+        "model": "fixture-model",
+        "generatedAt": "2026-12-08T12:00:30.000Z",
+        "durationMs": 10,
+        "usage": {
+          "source": "reported",
+          "inputTokens": 100,
+          "outputTokens": 200,
+          "totalTokens": 300
+        }
+      },
+      "proseAcceptedAt": "2026-12-08T12:00:05.000Z",
+      "acceptedDraft": {
+        "paragraphs": [
+          "Yi Chen stepped onto the stone path carrying the Jade Slip while mountain wind stirred his Qi.",
+          "Elder Mu watched from the arch and nodded once.",
+          "The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn."
+        ],
+        "prose": "Yi Chen stepped onto the stone path carrying the Jade Slip while mountain wind stirred his Qi.\n\nElder Mu watched from the arch and nodded once.\n\nThe night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn.",
+        "metrics": {
+          "wordCount": 338,
+          "paragraphCount": 3,
+          "meetsScaleTarget": false,
+          "paragraphTarget": 35
+        },
+        "closingHoldings": [
+          "Jade Slip"
+        ],
+        "title": "The Gate at Dusk",
+        "titleSource": "model",
+        "recap": "Yi Chen arrived at the lower path carrying the Jade Slip under Elder Mu's gaze.",
+        "rhythm": {
+          "chapterFunction": "progression",
+          "nextChapterSuggestions": {
+            "progression": "Yi Chen reaches the gate.",
+            "worldBuilding": "Elder Mu explains the trial.",
+            "conflict": "A rival blocks the steps."
+          }
+        },
+        "responseMode": "json"
+      },
+      "pendingChapterId": "hch_pre_5",
+      "committedAt": "2026-12-08T12:00:06.000Z",
+      "committedChapterId": "hch_pre_5"
+    }
+  ],
+  "chapters": [
+    {
+      "id": "hch_pre_5",
+      "storyId": "hst_pre_1",
+      "attemptId": "hga_pre_3",
+      "foundationRevisionId": "hfr_pre_2",
+      "storyInformationPacketId": "hctx_pre_4",
+      "chapterNumber": 1,
+      "title": "The Gate at Dusk",
+      "titleSource": "model",
+      "prose": "Yi Chen stepped onto the stone path carrying the Jade Slip while mountain wind stirred his Qi.\n\nElder Mu watched from the arch and nodded once.\n\nThe night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn.",
+      "paragraphs": [
+        "Yi Chen stepped onto the stone path carrying the Jade Slip while mountain wind stirred his Qi.",
+        "Elder Mu watched from the arch and nodded once.",
+        "The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn. The night went on, and the town kept its quiet watch until dawn."
+      ],
+      "metrics": {
+        "wordCount": 338,
+        "paragraphCount": 3,
+        "meetsScaleTarget": false,
+        "paragraphTarget": 35
+      },
+      "closingHoldings": [
+        "Jade Slip"
+      ],
+      "mediaLoadout": {
+        "capturedAt": "2026-12-08T12:00:02.000Z",
+        "soundscapes": [],
+        "soundCues": [],
+        "sounds": []
+      },
+      "recap": {
+        "text": "Yi Chen arrived at the lower path carrying the Jade Slip under Elder Mu's gaze.",
+        "source": "model",
+        "updatedAt": "2026-12-08T12:00:06.000Z"
+      },
+      "rhythm": {
+        "chapterFunction": "progression",
+        "nextChapterSuggestions": {
+          "progression": "Yi Chen reaches the gate.",
+          "worldBuilding": "Elder Mu explains the trial.",
+          "conflict": "A rival blocks the steps."
+        }
+      },
+      "path": {
+        "kind": "automatic",
+        "chapterFunction": "conflict"
+      },
+      "responseMode": "json",
+      "createdAt": "2026-12-08T12:00:05.000Z",
+      "committedAt": "2026-12-08T12:00:06.000Z"
+    }
+  ],
+  "canonicalRecords": [],
+  "corrections": [],
+  "batches": [],
+  "arcPlanOperations": [],
+  "codexEntries": [],
+  "worldCards": []
+}

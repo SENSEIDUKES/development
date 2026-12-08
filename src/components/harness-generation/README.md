@@ -389,6 +389,21 @@ From SENSEI, step one toward themed Reader Chambers: every color the Reader pain
 
 ## History
 
+- **2026-12-08 (extracting the neutral HARNESS core — PR 1, steps 1a and 1b):**
+  Lifted the product-neutral HARNESS machinery out of SEN into `@seihouse/harness`
+  (first separated inside `development` in step 1a, then moved to private
+  `SENSEIDUKES/seihouse-harness` and vendored back at
+  `vendor/seihouse-harness-0.1.0.tgz` with provenance in
+  `vendor/harness-artifacts.json` in step 1b): pure runtime/clone/ID helpers
+  (`ids.ts`), generic skill and request-measurement contracts (`contracts.ts`),
+  CAPA slot schema validation, catalog, loadout freezing, and in-order prompt
+  assembly (`capa.ts`), section budgeting (`sectionBudget.ts`), and prompt
+  skeleton parts-list composition (`promptSkeleton.ts`). SEN keeps its ten CAPA
+  slots, its three managed-slot resolvers, Translation glossaries, Official
+  Output Requirements, packet budget numbers, prompt texts, and all
+  story/Codex/tagger logic, and re-exports every
+  `@seihouse/sen/harness-generation` symbol unchanged. Workspace schema stays 50
+  with no migration; golden snapshot tests verify identical outputs byte for byte.
 - **2026-12-05 (a slim tag bar, and speakers as portraits):** SENSEI, ahead of
   Create mode's sound timeline: the tag panel "takes up the whole screen", and
   speaker tags should read like Fish Audio's, a round picture where a

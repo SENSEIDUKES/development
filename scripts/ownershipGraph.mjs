@@ -31,10 +31,12 @@ export function importSpecifiers(source, file = 'module.tsx') {
 }
 
 /**
- * The packages built here, in build order: SEN, then the Library. SEIHouse
- * Front Desk (`@seihouse/front-desk`), shared infrastructure beneath both, is
- * built in its own repository and installed from `vendor/` like the UI kit, so
- * its source is not here to reach into; SEN and the Library declare it as a peer.
+ * The packages built here, in build order: SEN, then the Library. Shared
+ * SEIHouse infrastructure beneath them — SEIHouse Front Desk
+ * (`@seihouse/front-desk`) and SEIHouse HARNESS core (`@seihouse/harness`) —
+ * is built in its own repositories and installed from `vendor/` like the UI
+ * kit, so its source is not here to reach into; SEN and the Library declare
+ * what they use as peers.
  */
 export const PACKAGE_OWNERS = ['sen', 'library'];
 /** Which other packages each may use, only through their package names: SEN none, the Library SEN. */
@@ -53,7 +55,7 @@ export function packageEntries(root) {
 export function buildGraph(root) {
   const packages = packageEntries(root);
   const entries = Object.assign({}, ...Object.values(packages).map(pkg => pkg.entries));
-  for (const owner of PACKAGE_OWNERS) entries[`@seihouse/${owner}/styles.css`] = `src/package/${owner}/styles.css`;
+  for (const [owner, pkg] of Object.entries(packages)) if (pkg.styles.length) entries[`@seihouse/${owner}/styles.css`] = `src/package/${owner}/styles.css`;
   const resolveImport = (from, specifier) => {
     if (entries[specifier]) return entries[specifier];
     if (!specifier.startsWith('.')) return undefined;
@@ -131,7 +133,7 @@ export function validateOwnership(graph, packages, classify = ownershipOf, requi
         }
       }
       if (PACKAGE_OWNERS.includes(source.owner) && packageOf(specifier) && !target && !specifier.endsWith('.css')) failures.push(`MISSING_EXPORT ${file} -> ${specifier}`);
-      if (source.owner === 'sen' && (/^@seihouse\/(?:library(?:-ui)?(?:\/|$)|ui\/sen(?:\.css)?$)/.test(specifier) || (destination && destination.owner !== 'sen' && !PACKAGE_USES.sen.includes(destination.owner)))) failures.push(`SEN_BOUNDARY ${file} -> ${specifier}`);
+      if (source.owner === 'sen' && (/^@seihouse\/(?:library(?:-ui)?(?:\/|$)|ui\/sen(?:\.css)?$)/.test(specifier) || (destination && destination.owner !== 'sen'))) failures.push(`SEN_BOUNDARY ${file} -> ${specifier}`);
       if (source.owner === 'library' && destination && !['library', ...PACKAGE_USES.library].includes(destination.owner)) failures.push(`LIBRARY_BOUNDARY ${file} -> ${specifier}`);
       if (destination && source.owner !== destination.owner && PACKAGE_OWNERS.includes(destination.owner) && packageOf(specifier) !== destination.owner) failures.push(`SOURCE_BYPASS ${file} -> ${target}`);
     }

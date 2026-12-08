@@ -40,6 +40,7 @@
 | [CTE consequences](plans/cte-consequences.md) | Proposed | Design and open questions for the consequence layer. |
 | [Discover](plans/discover-page.md) | Active plan | Discover's catalogue, publication, and community features. |
 | [SEIHouse Front Desk](plans/front-desk-plan.md) | Active plan | Front Desk rollout, Familiar guides, and accessibility. |
+| [HARNESS core extraction](plans/harness-extraction-plan.md) | Active plan | Extracting `@seihouse/harness` out of SEN (steps 1a and 1b). |
 | [SEIHouse Timing Map](plans/seihouse-timing-map.md) | Active plan | One audio file with every sound on time: the map format, the episode builder, the player rules, and the first build. |
 | [The World at Chapter 0](plans/world-at-chapter-0.md) | Active plan | The opening world record and the follow-on CTE work. |
 | [World state pipeline](plans/world-state-pipeline.md) | Active plan | Codex entries from the Blueprint, Alter Fate, and arc boundaries. |

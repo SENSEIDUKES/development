@@ -51,9 +51,11 @@ const readJson = (file) =>
 const manifest = readJson('package.json');
 const lock = readJson('package-lock.json');
 /**
- * Vendored SEIHouse packages, each with its provenance record: the UI kit's two
- * packages (built in SENSEIDUKES/UI, each release through a pull request) and
- * SEIHouse Front Desk (built in SENSEIDUKES/seihouse-front-desk, named by commit).
+ * Vendored SEIHouse packages, each with its provenance record: the UI kit's
+ * package (built in SENSEIDUKES/UI, each release through a pull request),
+ * SEIHouse Front Desk (built in SENSEIDUKES/seihouse-front-desk, named by
+ * commit), and SEIHouse HARNESS core (built in SENSEIDUKES/seihouse-harness,
+ * named by commit).
  */
 const VENDORED = [
   { record: 'vendor/font-artifacts.json', repository: 'https://github.com/SEIHouse/FONT-LAB', names: ['elemental-title'],
@@ -66,6 +68,8 @@ const VENDORED = [
     source: artifact => assert.match(artifact.pullRequest, /^https:\/\/github\.com\/SENSEIDUKES\/UI\/pull\/[1-9]\d*$/, 'requires a UI pull request') },
   { record: 'vendor/front-desk-artifacts.json', repository: 'https://github.com/SENSEIDUKES/seihouse-front-desk', names: ['front-desk'],
     source: artifact => assert.equal(artifact.commit, `https://github.com/SENSEIDUKES/seihouse-front-desk/commit/${artifact.sourceCommit}`, 'requires its source commit') },
+  { record: 'vendor/harness-artifacts.json', repository: 'https://github.com/SENSEIDUKES/seihouse-harness', names: ['harness'],
+    source: artifact => assert.equal(artifact.commit, `https://github.com/SENSEIDUKES/seihouse-harness/commit/${artifact.sourceCommit}`, 'requires its source commit') },
 ];
 for (const { record, repository, names, source } of VENDORED) {
   const provenance = readJson(record);
@@ -120,5 +124,5 @@ for (const { record, repository, names, source } of VENDORED) {
 }
 
 console.log(
-  '[ui-artifacts] UI, Elemental Title and Front Desk tarballs match the manifest, lockfile SHA-512 integrity, source provenance, and the installed packages.',
+  '[ui-artifacts] UI, Elemental Title, Front Desk and HARNESS tarballs match the manifest, lockfile SHA-512 integrity, source provenance, and the installed packages.',
 );

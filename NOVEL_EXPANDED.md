@@ -86,6 +86,17 @@ kit; it imports nothing from SEN, the Library or the app, and both may use it. N
 Expanded's character on it is the Familiar; SEA's will be the vocal director.
 [The plan](./docs/plans/front-desk-plan.md).
 
+**SEIHouse HARNESS core** (`@seihouse/harness`, 2026-12-08) is shared
+infrastructure beneath SEN and SEA/Riff: plain TypeScript with zero React, UI,
+browser, or model-provider dependencies. It lives in its own private repository
+(`SENSEIDUKES/seihouse-harness`) and is installed here from `vendor/`, like
+Front Desk and the UI kit; it imports nothing from SEN, the Library, Front Desk,
+or the app. It owns the neutral CAPA slot shape, skill validation and catalog,
+loadout freezing, in-order CAPA Prompt assembly, section budgeting, and
+prompt-skeleton composition, while each product supplies its own slots, skills,
+managed resolvers, packet name and sections, and durable state.
+[The extraction plan](./docs/plans/harness-extraction-plan.md).
+
 ### SEN and SEA
 
 SEN and SEA (SEIHouse Expanded Albums) are separate media products, but SEN is

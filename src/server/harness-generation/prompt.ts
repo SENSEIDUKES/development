@@ -1,3 +1,4 @@
+import { composePromptParts } from '@seihouse/harness';
 import { validateHardPinInputs } from '@seihouse/sen/harness-generation';
 import { ARC_GOAL_CHAPTERS, ARC_GOAL_COUNT, ARC_LENGTH, ARC_LOOKAHEAD_SCHEMA, ARC_PLAN_DRAFT_SCHEMA, MAX_ARC_LOOKAHEAD, createArcChapterPosition } from '@seihouse/sen/arc-goals';
 import { type CapaPrompt, type HarnessArcRequest, type HarnessChapterDirection, type HarnessChapterRewrite, type HarnessGenerationRequest, type HarnessStoryMode, type HarnessMissionReminder, type HarnessRequestMeasurement, type ImmediateChapterRequest, type PacketSectionId, type StoryInformationPacket } from '@seihouse/sen/harness-generation';
@@ -78,6 +79,9 @@ export const HARNESS_PROMPT_HEADINGS = {
   request: '# THIS CHAPTER',
   reminder: '# MISSION REMINDER',
 } as const;
+
+const HARNESS_SYSTEM_PARTS = ['role', 'writing', 'reading', 'returning', 'hardRules'] as const;
+const HARNESS_USER_PARTS = ['story', 'request', 'reminder'] as const;
 
 /** The parts in the order the writer reads them: the system instruction, then the next message. */
 export const HARNESS_PROMPT_PARTS = ['role', 'writing', 'reading', 'returning', 'hardRules', 'story', 'request', 'reminder'] as const;
@@ -343,21 +347,24 @@ export const presentImmediateChapterRequest = (request: ImmediateChapterRequest)
  * tagged carries its tag teaching inside HOW TO WRITE, where that attempt read
  * it; nothing replays a prompt the writer never saw.
  */
-export const composeHarnessSystemInstruction = (capaPrompt: Pick<CapaPrompt, 'text'>, responseJsonSchema?: unknown) => [
-  HARNESS_PROMPT_HEADINGS.role, HARNESS_ROLE,
-  HARNESS_PROMPT_HEADINGS.writing, capaPrompt.text.trim(), HARNESS_WRITING_RULES,
-  HARNESS_PROMPT_HEADINGS.reading, HARNESS_READING_GUIDE,
-  HARNESS_PROMPT_HEADINGS.returning, HARNESS_RETURN_FORMAT,
-  ...(responseJsonSchema ? [`Return JSON without Markdown fences matching this schema: ${JSON.stringify(responseJsonSchema)}`] : []),
-  HARNESS_PROMPT_HEADINGS.hardRules, HARNESS_HARD_RULES,
-].join('\n\n');
+export const composeHarnessSystemInstruction = (capaPrompt: Pick<CapaPrompt, 'text'>, responseJsonSchema?: unknown) =>
+  composePromptParts(HARNESS_SYSTEM_PARTS, HARNESS_PROMPT_HEADINGS, {
+    role: HARNESS_ROLE,
+    writing: [capaPrompt.text.trim(), HARNESS_WRITING_RULES],
+    reading: HARNESS_READING_GUIDE,
+    returning: responseJsonSchema
+      ? [HARNESS_RETURN_FORMAT, `Return JSON without Markdown fences matching this schema: ${JSON.stringify(responseJsonSchema)}`]
+      : HARNESS_RETURN_FORMAT,
+    hardRules: HARNESS_HARD_RULES,
+  });
 
 /** The next message in its skeleton: the story information, this chapter's request, and the Mission Reminder last. */
-export const composeHarnessUserPrompt = ({ story, request, reminder }: { story: readonly string[]; request: string; reminder: string }) => [
-  HARNESS_PROMPT_HEADINGS.story, ...story,
-  HARNESS_PROMPT_HEADINGS.request, request,
-  HARNESS_PROMPT_HEADINGS.reminder, reminder,
-].join('\n\n');
+export const composeHarnessUserPrompt = ({ story, request, reminder }: { story: readonly string[]; request: string; reminder: string }) =>
+  composePromptParts(HARNESS_USER_PARTS, HARNESS_PROMPT_HEADINGS, {
+    story,
+    request,
+    reminder,
+  });
 
 /**
  * One Generation Model Call. The CAPA Prompt is the authoring instruction; the

@@ -6,7 +6,7 @@
     "emitDeclarationOnly": true,
     "outDir": "dist/sen/dist/types",
     "rootDir": "src",
-    // Front Desk's types come from its installed package (vendor/), like the UI kit's.
+    // Front Desk and HARNESS core types come from their installed packages (vendor/), like the UI kit's.
     "paths": {
       "@seihouse/sen": ["./src/package/sen/index.ts"],
       "@seihouse/sen/*": ["./src/package/sen/*.ts"],

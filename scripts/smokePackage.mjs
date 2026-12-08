@@ -6,8 +6,9 @@
  * boundary rather than importing source files from the repo, and for Library
  * it proves the Library → SEN link resolves through the published packages.
  *
- * SEIHouse Front Desk (`@seihouse/front-desk`) is installed from its vendored
- * tarball, the build this repository locks; its own repository proves it stands alone.
+ * SEIHouse Front Desk (`@seihouse/front-desk`) and SEIHouse HARNESS core
+ * (`@seihouse/harness`) are installed from their vendored tarballs, the builds
+ * this repository locks; their own repositories prove they stand alone.
  *
  * Usage: `node scripts/smokePackage.mjs <sen|library>`
  */
@@ -33,10 +34,16 @@ const run = (command, args, cwd) => execFileSync(command, args, {
 });
 const runNpm = (args, cwd) => run(process.execPath, [npmCli, ...args], cwd);
 
+/** Parses `npm pack --json` output across npm 10 (array) and npm 12 (package-keyed object). */
+const parsePackResult = raw => {
+  const parsed = JSON.parse(raw);
+  return Array.isArray(parsed) ? parsed[0] : Object.values(parsed)[0];
+};
+
 /** Packs one built package and returns the tarball path. */
 const pack = packageTarget => {
   const directory = join(root, packageTarget.distDirectory);
-  const packed = JSON.parse(runNpm(['pack', '--json'], directory))[0];
+  const packed = parsePackResult(runNpm(['pack', '--json'], directory));
   const packedPaths = packed.files.map(file => file.path.replaceAll('\\', '/'));
   const forbiddenAsset = packedPaths.find(path => path.startsWith('dist/card-workshop/'));
   if (forbiddenAsset) throw new Error(`packed Workshop-only asset: ${forbiddenAsset}`);
@@ -58,7 +65,7 @@ const packAudioPlayer = async () => {
   for (const entry of manifest.files) await cp(join(installed, entry), join(copy, entry), { recursive: true });
   delete manifest.scripts;
   await writeFile(join(copy, 'package.json'), JSON.stringify(manifest, null, 2));
-  const packed = JSON.parse(runNpm(['pack', '--json', '--pack-destination', consumerDirectory], copy))[0];
+  const packed = parsePackResult(runNpm(['pack', '--json', '--pack-destination', consumerDirectory], copy));
   return join(consumerDirectory, packed.filename);
 };
 
@@ -68,9 +75,11 @@ try {
   const dependencyTarballs = target.smokeDependencies.map(id => pack(resolveTarget(id)));
   const tarballPath = pack(target);
   const audioPlayer = await packAudioPlayer();
-  // Front Desk is vendored like the UI kit: the exact tarball the root manifest locks.
-  const uiTarball = join(root, JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).dependencies['@seihouse/ui'].replace(/^file:/, ''));
-  const frontDeskTarball = join(root, JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).dependencies['@seihouse/front-desk'].replace(/^file:/, ''));
+  // Front Desk and HARNESS core are vendored like the UI kit: the exact tarballs the root manifest locks.
+  const rootDependencies = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).dependencies;
+  const uiTarball = join(root, rootDependencies['@seihouse/ui'].replace(/^file:/, ''));
+  const frontDeskTarball = join(root, rootDependencies['@seihouse/front-desk'].replace(/^file:/, ''));
+  const harnessTarball = join(root, rootDependencies['@seihouse/harness'].replace(/^file:/, ''));
 
   await writeFile(join(consumerDirectory, 'package.json'), JSON.stringify({
     name: `${target.id}-package-smoke-consumer`,
@@ -80,7 +89,7 @@ try {
     overrides: { '@seihouse/audio-player': { '@seihouse/ui': `file:${uiTarball}` }, '@seihouse/front-desk': { '@seihouse/ui': `file:${uiTarball}` } },
   }, null, 2));
   runNpm(
-    ['install', '--ignore-scripts', ...peers, uiTarball, join(root, 'vendor/seihouse-elemental-title-0.1.0.tgz'), ...(target.id === 'library' ? [join(root, 'vendor/library-studios-brand-0.1.0.tgz')] : []), audioPlayer, frontDeskTarball, ...dependencyTarballs, tarballPath],
+    ['install', '--ignore-scripts', ...peers, uiTarball, join(root, 'vendor/seihouse-elemental-title-0.1.0.tgz'), ...(target.id === 'library' ? [join(root, 'vendor/library-studios-brand-0.1.0.tgz')] : []), audioPlayer, frontDeskTarball, harnessTarball, ...dependencyTarballs, tarballPath],
     consumerDirectory,
   );
 

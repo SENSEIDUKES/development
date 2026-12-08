@@ -1,0 +1,13 @@
+{
+  "repository": "https://github.com/SENSEIDUKES/seihouse-harness",
+  "sourceCommit": "e34a33affaf4cbc9acef1b66fa3d341290ac3ba1",
+  "artifacts": {
+    "@seihouse/harness": {
+      "version": "0.1.0",
+      "file": "vendor/seihouse-harness-0.1.0.tgz",
+      "integrity": "sha512-jyUYQwMdMbrI0wEUXJ0oB/qzr+mmOUcvgvuAzDhHrTiKWFr0ae/DChYQADKITYmmb8nnA8zYhA1XFa998AWsBQ==",
+      "sourceCommit": "e34a33affaf4cbc9acef1b66fa3d341290ac3ba1",
+      "commit": "https://github.com/SENSEIDUKES/seihouse-harness/commit/e34a33affaf4cbc9acef1b66fa3d341290ac3ba1"
+    }
+  }
+}

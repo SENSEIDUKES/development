@@ -59,6 +59,7 @@
     "@library-studios/brand": "file:vendor/library-studios-brand-0.1.0.tgz",
     "@seihouse/audio-player": "file:vendor/seihouse-audio-player-5.2.0.tgz",
     "@seihouse/front-desk": "file:vendor/seihouse-front-desk-0.2.0.tgz",
+    "@seihouse/harness": "file:vendor/seihouse-harness-0.1.0.tgz",
     "@seihouse/living-titles": "file:vendor/seihouse-living-titles-0.1.2.tgz",
     "@seihouse/seireader": "file:vendor/seihouse-seireader-0.42.0.tgz",
     "@seihouse/ui": "file:vendor/seihouse-ui-0.25.0.tgz",

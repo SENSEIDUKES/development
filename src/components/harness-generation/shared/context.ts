@@ -1,3 +1,4 @@
+import { measureSection } from '@seihouse/harness';
 import { validateHardPinInputs } from '../../../narrative/storyDirection';
 import { harnessArcContext, harnessStoryMode } from './arcState';
 import { projectCanonicalState } from './canonicalProjection';
@@ -9,7 +10,7 @@ import { deriveTies } from './ties';
 import { storyPointOfView } from './pointOfView';
 import { protagonistNames } from './speakers';
 import { semanticReaderChanges } from './readerEdits';
-import { GENERATION_PACKET_BUDGET, estimatePacketTokens } from './packetBudget';
+import { GENERATION_PACKET_BUDGET } from './packetBudget';
 import { hasWorldRecord } from '../../../narrative/worldRecord';
 import { storyWorldRecord } from './foundation';
 import { cloneHarnessValue, defaultHarnessRuntime, type HarnessRuntime } from './ids';
@@ -87,12 +88,8 @@ export const projectCurrentStory = (
   };
 };
 
-const measure = (section: PacketSectionId, value: unknown): PacketSectionMeasurement => {
-  const budget = GENERATION_PACKET_BUDGET.sections[section];
-  const estimatedTokens = value === undefined ? 0 : estimatePacketTokens(value);
-  return { section, estimatedTokens, ...('tokens' in budget ? { budgetTokens: budget.tokens } : {}), protected: budget.protected,
-    overBudget: 'tokens' in budget ? estimatedTokens > budget.tokens : false };
-};
+const measure = (section: PacketSectionId, value: unknown): PacketSectionMeasurement =>
+  measureSection(section, value, GENERATION_PACKET_BUDGET.sections[section], GENERATION_PACKET_BUDGET.charactersPerToken);
 
 /**
  * Compiles the Story Information Packet: distinct, compact sections built from

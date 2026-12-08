@@ -5,6 +5,7 @@ export const ownershipRules = [
   ['api/', 'host', 'HTTP deployment adapters'],
   ['database/', 'host', 'reference storage schemas'],
   ['scripts/', 'tooling', 'repository validation and build tooling'],
+  ['src/package/harness/', 'harness', 'public entries'],
   ['src/package/sen/', 'sen', 'public entries'],
   ['src/package/library/', 'library', 'public entries'],
   ['src/presentation/', 'sen', 'neutral presentation'],
@@ -17,6 +18,7 @@ export const ownershipRules = [
   ['src/novel-expanded/', 'host', 'NovelExpanded app'],
   ['src/components/reader-chamber/shared/types.ts', 'workshop', 'locked-reference adapter'],
   ['src/components/reader-codex/shared/codexCompatibility.ts', 'workshop', 'locked-reference adapter'],
+  ['src/package/harness/package.json', 'tooling', 'distribution manifest'],
   ['src/package/sen/package.json', 'tooling', 'distribution manifest'],
   ['src/package/library/package.json', 'tooling', 'distribution manifest'],
   ['src/components/reader-chamber/shared/colorCodes.ts', 'workshop', 'locked-reference adapter'],
@@ -31,6 +33,7 @@ export const ownershipRules = [
   ['src/components/arc-goals/', 'sen', 'arc goals'],
   ['src/components/reader-chamber/', 'sen', 'reader'],
   ['src/components/reader-codex/', 'sen', 'codex'],
+  ['src/harness-core/', 'harness', 'harness core'],
   ['src/components/harness-generation/', 'sen', 'harness'],
   ['src/components/story-seed/shared/', 'sen', 'story foundation'],
   ['src/components/story-seed/development/', 'library', 'story creation'],
@@ -79,6 +82,7 @@ export const ownershipRules = [
 ];
 
 export const requiredCapabilities = {
+  harness: ['harness core'],
   sen: ['reader', 'codex', 'story foundation', 'arc goals', 'harness', 'manifestation contracts', 'media'],
   library: ['profile', 'energy', 'cultivation', 'dao pillar', 'rewards', 'relics', 'familiar', 'shell', 'home', 'story creation'],
 };

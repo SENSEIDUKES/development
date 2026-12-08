@@ -7,7 +7,10 @@
     "outDir": "dist/sen/dist/types",
     "rootDir": "src",
     // Front Desk's types come from its installed package (vendor/), like the UI kit's.
+    // HARNESS core is built first; SEN type-checks against its emitted declarations, not its source.
     "paths": {
+      "@seihouse/harness": ["./dist/harness/dist/types/package/harness/index.d.ts"],
+      "@seihouse/harness/*": ["./dist/harness/dist/types/package/harness/*.d.ts"],
       "@seihouse/sen": ["./src/package/sen/index.ts"],
       "@seihouse/sen/*": ["./src/package/sen/*.ts"],
       "@seihouse/library": ["./src/package/library/index.ts"],

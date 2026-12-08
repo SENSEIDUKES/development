@@ -17,6 +17,8 @@
     "noEmit": true,
     "jsx": "react-jsx",
     "paths": {
+      "@seihouse/harness": ["./src/package/harness/index.ts"],
+      "@seihouse/harness/*": ["./src/package/harness/*.ts"],
       "@seihouse/sen": ["./src/package/sen/index.ts"],
       "@seihouse/sen/*": ["./src/package/sen/*.ts"],
       "@seihouse/library": ["./src/package/library/index.ts"],

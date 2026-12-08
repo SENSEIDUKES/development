@@ -97,6 +97,7 @@
     "@seihouse/ui": "0.25.0",
     "@seihouse/audio-player": "^5.2.0",
     "@seihouse/front-desk": "0.2.0",
+    "@seihouse/harness": "0.1.0",
     "@seihouse/elemental-title": "0.1.0"
   }
 }

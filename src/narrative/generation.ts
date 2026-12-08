@@ -1,3 +1,13 @@
+import type {
+  CapaPrompt as CoreCapaPrompt,
+  CapaPromptSkill as CoreCapaPromptSkill,
+  HarnessRequestMeasurement as CoreHarnessRequestMeasurement,
+  HarnessSkillApplication,
+  HarnessSkillLoadoutSnapshot as CoreHarnessSkillLoadoutSnapshot,
+  HarnessSkillManifest as CoreHarnessSkillManifest,
+  HarnessSkillReference,
+  SectionMeasurement,
+} from '@seihouse/harness';
 import type { SoundCueAttachment } from '../audio/inlineAudio';
 import type { ChapterOpeningSound, SoundtrackChangeAttachment } from '../audio/soundtrackChanges';
 import type { SpeakerAttachment } from './speech';
@@ -308,15 +318,7 @@ export type HarnessSkillSlotId =
   | 'world'
   | 'arc';
 
-export type HarnessSkillApplication =
-  | 'generation'
-  | 'post-commit'
-  | 'reader';
-
-export interface HarnessSkillReference {
-  id: string;
-  version: string;
-}
+export type { HarnessSkillApplication, HarnessSkillReference };
 
 /** One canonical term and the rendering an equipped Translation skill requires. */
 export interface HarnessTranslationGlossaryEntry {
@@ -352,35 +354,13 @@ export interface HarnessTranslationSkillMetadata {
 }
 
 /** A provider-neutral manifest supplied by the host's installed-skill library. */
-export interface HarnessSkillManifest extends HarnessSkillReference {
-  name: string;
-  description: string;
-  slot: HarnessSkillSlotId;
-  applications: HarnessSkillApplication[];
-  /** Trusted, author-installed directions included only when generation is declared. */
-  instructions?: string;
+export interface HarnessSkillManifest extends CoreHarnessSkillManifest<HarnessSkillSlotId> {
   /** Required by a `translation` slot skill; forbidden on every other slot. */
   translation?: HarnessTranslationSkillMetadata;
-  author?: string;
-  assetCount?: number;
-  runtimeLabel?: string;
-  /** Original container identity and selected file; metadata is not model instruction text. */
-  source?: {
-    packageId: string;
-    packageVersion: string;
-    path: string;
-    sha256: string;
-    /** Optional whole-container identity retained by hosts that keep the original SPP. */
-    archiveSha256?: string;
-    /** Exact package inventory retained as provenance; resource bytes never enter CAPA. */
-    resources?: Array<{ path: string; mediaType: string; sha256: string }>;
-  };
 }
 
 /** Exact installed manifests frozen in CAPA Schema order before CAPA assembly. */
-export interface HarnessSkillLoadoutSnapshot {
-  skills: HarnessSkillManifest[];
-  capturedAt: string;
+export interface HarnessSkillLoadoutSnapshot extends CoreHarnessSkillLoadoutSnapshot<HarnessSkillManifest> {
   /**
    * The story's Original Language when the loadout was frozen. A non-English
    * story's CAPA Prompt carries the HARNESS-owned Story Language requirement,
@@ -390,17 +370,9 @@ export interface HarnessSkillLoadoutSnapshot {
 }
 
 /** One equipped CAPA Skill recorded in the CAPA Prompt. Its instructions live only in `CapaPrompt.text`. */
-export interface CapaPromptSkill {
-  id: string;
-  version: string;
-  name: string;
-  slot: HarnessSkillSlotId;
-  applications: HarnessSkillApplication[];
-  /** Whether this skill's instructions are part of the assembled text. */
-  authoring: boolean;
+export interface CapaPromptSkill extends CoreCapaPromptSkill<HarnessSkillSlotId> {
   /** Declared by a Translation skill; retained as frozen provenance. */
   targetLanguage?: SenLanguageCode;
-  source?: HarnessSkillManifest['source'];
 }
 
 /**
@@ -409,11 +381,7 @@ export interface CapaPromptSkill {
  * never carries story information. It is all writing: the tag teaching belongs
  * to the tagger, not the writer (SENSEI, 2026-10-24).
  */
-export interface CapaPrompt {
-  capturedAt: string;
-  skills: CapaPromptSkill[];
-  text: string;
-  estimatedTokens: number;
+export interface CapaPrompt extends CoreCapaPrompt<CapaPromptSkill> {
   /**
    * The exact glossary entries selected for this attempt. Frozen so a retry or
    * replay reuses the same reference instead of reselecting against new state.
@@ -848,13 +816,7 @@ export interface ConditionsSection {
   characters: Array<{ name: string; mainCharacter?: true; conditions: import('./conditions').ConditionNow[] }>;
 }
 
-export interface PacketSectionMeasurement {
-  section: PacketSectionId;
-  estimatedTokens: number;
-  budgetTokens?: number;
-  protected: boolean;
-  overBudget: boolean;
-}
+export type PacketSectionMeasurement = SectionMeasurement<PacketSectionId>;
 
 export interface PacketOmission {
   section: PacketSectionId;
@@ -1408,15 +1370,7 @@ export interface HarnessGenerationRequest {
 }
 
 /** The size of the serialized provider request the host actually sent, measured at the provider boundary. */
-export interface HarnessRequestMeasurement {
-  systemInstructionCharacters: number;
-  userPromptCharacters: number;
-  responseSchemaCharacters: number;
-  totalCharacters: number;
-  estimatedTokens: number;
-  /** Serialized characters of each presented packet section, in presentation order. */
-  sections: Array<{ section: PacketSectionId; characters: number }>;
-}
+export type HarnessRequestMeasurement = CoreHarnessRequestMeasurement<PacketSectionId>;
 
 export interface HarnessGenerationResponse {
   rawProviderResponse: string;

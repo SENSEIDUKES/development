@@ -1,12 +1,8 @@
+import { estimateSectionTokens, type SectionBudget } from '@seihouse/harness';
 import type { PacketSectionId } from '../../../narrative/generation';
 import { CAPA_PROMPT_TOKEN_LIMIT } from './skills';
 
-export interface PacketSectionBudget {
-  /** Soft token allocation. Absent for sections that are never measured against one. */
-  tokens?: number;
-  /** Protected sections are never removed or compacted, whatever their size. */
-  protected: boolean;
-}
+export type PacketSectionBudget = SectionBudget;
 
 /**
  * The one place the compact generation packet is budgeted. Development
@@ -69,4 +65,4 @@ export const PACKET_SECTION_ORDER: readonly PacketSectionId[] = [
 ];
 
 export const estimatePacketTokens = (value: unknown): number =>
-  Math.max(1, Math.ceil((typeof value === 'string' ? value : JSON.stringify(value)).length / GENERATION_PACKET_BUDGET.charactersPerToken));
+  estimateSectionTokens(value, GENERATION_PACKET_BUDGET.charactersPerToken);

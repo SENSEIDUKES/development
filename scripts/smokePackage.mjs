@@ -33,10 +33,16 @@ const run = (command, args, cwd) => execFileSync(command, args, {
 });
 const runNpm = (args, cwd) => run(process.execPath, [npmCli, ...args], cwd);
 
+/** Parses `npm pack --json` output across npm 10 (array) and npm 12 (package-keyed object). */
+const parsePackResult = raw => {
+  const parsed = JSON.parse(raw);
+  return Array.isArray(parsed) ? parsed[0] : Object.values(parsed)[0];
+};
+
 /** Packs one built package and returns the tarball path. */
 const pack = packageTarget => {
   const directory = join(root, packageTarget.distDirectory);
-  const packed = JSON.parse(runNpm(['pack', '--json'], directory))[0];
+  const packed = parsePackResult(runNpm(['pack', '--json'], directory));
   const packedPaths = packed.files.map(file => file.path.replaceAll('\\', '/'));
   const forbiddenAsset = packedPaths.find(path => path.startsWith('dist/card-workshop/'));
   if (forbiddenAsset) throw new Error(`packed Workshop-only asset: ${forbiddenAsset}`);
@@ -58,16 +64,17 @@ const packAudioPlayer = async () => {
   for (const entry of manifest.files) await cp(join(installed, entry), join(copy, entry), { recursive: true });
   delete manifest.scripts;
   await writeFile(join(copy, 'package.json'), JSON.stringify(manifest, null, 2));
-  const packed = JSON.parse(runNpm(['pack', '--json', '--pack-destination', consumerDirectory], copy))[0];
+  const packed = parsePackResult(runNpm(['pack', '--json', '--pack-destination', consumerDirectory], copy));
   return join(consumerDirectory, packed.filename);
 };
 
 try {
   const lock = JSON.parse(await readFile(join(root, 'package-lock.json'), 'utf8'));
-  const peers = ['react', 'react-dom', 'react-focus-lock', 'lucide-react', 'motion', '@types/react', '@types/react-dom'].map(name => name + '@' + lock.packages['node_modules/' + name].version);
+  const harnessCore = target.id === 'harness';
+  const peers = harnessCore ? [] : ['react', 'react-dom', 'react-focus-lock', 'lucide-react', 'motion', '@types/react', '@types/react-dom'].map(name => name + '@' + lock.packages['node_modules/' + name].version);
   const dependencyTarballs = target.smokeDependencies.map(id => pack(resolveTarget(id)));
   const tarballPath = pack(target);
-  const audioPlayer = await packAudioPlayer();
+  const audioPlayer = harnessCore ? undefined : await packAudioPlayer();
   // Front Desk is vendored like the UI kit: the exact tarball the root manifest locks.
   const uiTarball = join(root, JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).dependencies['@seihouse/ui'].replace(/^file:/, ''));
   const frontDeskTarball = join(root, JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).dependencies['@seihouse/front-desk'].replace(/^file:/, ''));
@@ -76,17 +83,31 @@ try {
     name: `${target.id}-package-smoke-consumer`,
     private: true,
     type: 'module',
-    // Validate the host overrides for consumers that pin older UI peers.
-    overrides: { '@seihouse/audio-player': { '@seihouse/ui': `file:${uiTarball}` }, '@seihouse/front-desk': { '@seihouse/ui': `file:${uiTarball}` } },
+    ...(harnessCore ? {} : {
+      // Validate the host overrides for consumers that pin older UI peers.
+      overrides: { '@seihouse/audio-player': { '@seihouse/ui': `file:${uiTarball}` }, '@seihouse/front-desk': { '@seihouse/ui': `file:${uiTarball}` } },
+    }),
   }, null, 2));
   runNpm(
-    ['install', '--ignore-scripts', ...peers, uiTarball, join(root, 'vendor/seihouse-elemental-title-0.1.0.tgz'), ...(target.id === 'library' ? [join(root, 'vendor/library-studios-brand-0.1.0.tgz')] : []), audioPlayer, frontDeskTarball, ...dependencyTarballs, tarballPath],
+    harnessCore
+      ? ['install', '--ignore-scripts', tarballPath]
+      : ['install', '--ignore-scripts', ...peers, uiTarball, join(root, 'vendor/seihouse-elemental-title-0.1.0.tgz'), ...(target.id === 'library' ? [join(root, 'vendor/library-studios-brand-0.1.0.tgz')] : []), audioPlayer, frontDeskTarball, ...dependencyTarballs, tarballPath],
     consumerDirectory,
   );
 
+  if (harnessCore) {
+    // Plain Node consumer with zero peers and no other SEIHouse packages.
+    await writeFile(join(consumerDirectory, 'harness-smoke.mjs'), `
+      import assert from 'node:assert/strict';
+      import { HARNESS_PACKAGE_VERSION } from '@seihouse/harness';
+      assert.equal(typeof HARNESS_PACKAGE_VERSION, 'string');
+    `);
+    run(process.execPath, ['harness-smoke.mjs'], consumerDirectory);
+  }
+
   // Native ESM also proves Library's provider and SEN's root resolve the same
   // context across the package boundary, without a bundler alias or host CSS.
-  await writeFile(join(consumerDirectory, 'presentation-smoke.mjs'), `
+  if (!harnessCore) await writeFile(join(consumerDirectory, 'presentation-smoke.mjs'), `
     import assert from 'node:assert/strict';
     import { createElement } from 'react';
     import { renderToStaticMarkup } from 'react-dom/server';
@@ -108,7 +129,7 @@ try {
     assert.equal(html.includes('glass-field'), ${target.id === 'library'});
     assert.equal(html.includes('data-publisher-brand="independent"'), ${target.id === 'sen'});
   `);
-  run(process.execPath, ['presentation-smoke.mjs'], consumerDirectory);
+  if (!harnessCore) run(process.execPath, ['presentation-smoke.mjs'], consumerDirectory);
 
   if (target.id === 'library') {
     await writeFile(join(consumerDirectory, 'model-router-smoke.mjs'), `
@@ -206,6 +227,13 @@ try {
     // The SEIHouse audio player is SEN's sound (a peer), installed at the exact build this repository locks.
     const audioPlayer = JSON.parse(await readFile(join(consumerDirectory, 'node_modules/@seihouse/audio-player/package.json'), 'utf8'));
     assert.equal(audioPlayer.version, lock.packages['node_modules/@seihouse/audio-player'].version);
+  }
+  if (harnessCore) {
+    assert(!/@seihouse\/(sen|library|ui|front-desk)/.test(JSON.stringify(installedManifest)));
+    const { existsSync } = await import('node:fs');
+    for (const other of ['sen', 'library', 'ui', 'front-desk', 'audio-player']) {
+      assert(!existsSync(join(consumerDirectory, 'node_modules/@seihouse', other)), `@seihouse/${other} must not be installed`);
+    }
   }
   const linked = target.smokeDependencies.length > 0
     ? ` linked against ${target.smokeDependencies.join(', ')},`

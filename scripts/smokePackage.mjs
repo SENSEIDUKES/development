@@ -6,8 +6,9 @@
  * boundary rather than importing source files from the repo, and for Library
  * it proves the Library → SEN link resolves through the published packages.
  *
- * SEIHouse Front Desk (`@seihouse/front-desk`) is installed from its vendored
- * tarball, the build this repository locks; its own repository proves it stands alone.
+ * SEIHouse Front Desk (`@seihouse/front-desk`) and SEIHouse HARNESS core
+ * (`@seihouse/harness`) are installed from their vendored tarballs, the builds
+ * this repository locks; their own repositories prove they stand alone.
  *
  * Usage: `node scripts/smokePackage.mjs <sen|library>`
  */
@@ -70,44 +71,31 @@ const packAudioPlayer = async () => {
 
 try {
   const lock = JSON.parse(await readFile(join(root, 'package-lock.json'), 'utf8'));
-  const harnessCore = target.id === 'harness';
-  const peers = harnessCore ? [] : ['react', 'react-dom', 'react-focus-lock', 'lucide-react', 'motion', '@types/react', '@types/react-dom'].map(name => name + '@' + lock.packages['node_modules/' + name].version);
+  const peers = ['react', 'react-dom', 'react-focus-lock', 'lucide-react', 'motion', '@types/react', '@types/react-dom'].map(name => name + '@' + lock.packages['node_modules/' + name].version);
   const dependencyTarballs = target.smokeDependencies.map(id => pack(resolveTarget(id)));
   const tarballPath = pack(target);
-  const audioPlayer = harnessCore ? undefined : await packAudioPlayer();
-  // Front Desk is vendored like the UI kit: the exact tarball the root manifest locks.
-  const uiTarball = join(root, JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).dependencies['@seihouse/ui'].replace(/^file:/, ''));
-  const frontDeskTarball = join(root, JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).dependencies['@seihouse/front-desk'].replace(/^file:/, ''));
+  const audioPlayer = await packAudioPlayer();
+  // Front Desk and HARNESS core are vendored like the UI kit: the exact tarballs the root manifest locks.
+  const rootDependencies = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).dependencies;
+  const uiTarball = join(root, rootDependencies['@seihouse/ui'].replace(/^file:/, ''));
+  const frontDeskTarball = join(root, rootDependencies['@seihouse/front-desk'].replace(/^file:/, ''));
+  const harnessTarball = join(root, rootDependencies['@seihouse/harness'].replace(/^file:/, ''));
 
   await writeFile(join(consumerDirectory, 'package.json'), JSON.stringify({
     name: `${target.id}-package-smoke-consumer`,
     private: true,
     type: 'module',
-    ...(harnessCore ? {} : {
-      // Validate the host overrides for consumers that pin older UI peers.
-      overrides: { '@seihouse/audio-player': { '@seihouse/ui': `file:${uiTarball}` }, '@seihouse/front-desk': { '@seihouse/ui': `file:${uiTarball}` } },
-    }),
+    // Validate the host overrides for consumers that pin older UI peers.
+    overrides: { '@seihouse/audio-player': { '@seihouse/ui': `file:${uiTarball}` }, '@seihouse/front-desk': { '@seihouse/ui': `file:${uiTarball}` } },
   }, null, 2));
   runNpm(
-    harnessCore
-      ? ['install', '--ignore-scripts', tarballPath]
-      : ['install', '--ignore-scripts', ...peers, uiTarball, join(root, 'vendor/seihouse-elemental-title-0.1.0.tgz'), ...(target.id === 'library' ? [join(root, 'vendor/library-studios-brand-0.1.0.tgz')] : []), audioPlayer, frontDeskTarball, ...dependencyTarballs, tarballPath],
+    ['install', '--ignore-scripts', ...peers, uiTarball, join(root, 'vendor/seihouse-elemental-title-0.1.0.tgz'), ...(target.id === 'library' ? [join(root, 'vendor/library-studios-brand-0.1.0.tgz')] : []), audioPlayer, frontDeskTarball, harnessTarball, ...dependencyTarballs, tarballPath],
     consumerDirectory,
   );
 
-  if (harnessCore) {
-    // Plain Node consumer with zero peers and no other SEIHouse packages.
-    await writeFile(join(consumerDirectory, 'harness-smoke.mjs'), `
-      import assert from 'node:assert/strict';
-      import { HARNESS_PACKAGE_VERSION } from '@seihouse/harness';
-      assert.equal(typeof HARNESS_PACKAGE_VERSION, 'string');
-    `);
-    run(process.execPath, ['harness-smoke.mjs'], consumerDirectory);
-  }
-
   // Native ESM also proves Library's provider and SEN's root resolve the same
   // context across the package boundary, without a bundler alias or host CSS.
-  if (!harnessCore) await writeFile(join(consumerDirectory, 'presentation-smoke.mjs'), `
+  await writeFile(join(consumerDirectory, 'presentation-smoke.mjs'), `
     import assert from 'node:assert/strict';
     import { createElement } from 'react';
     import { renderToStaticMarkup } from 'react-dom/server';
@@ -129,7 +117,7 @@ try {
     assert.equal(html.includes('glass-field'), ${target.id === 'library'});
     assert.equal(html.includes('data-publisher-brand="independent"'), ${target.id === 'sen'});
   `);
-  if (!harnessCore) run(process.execPath, ['presentation-smoke.mjs'], consumerDirectory);
+  run(process.execPath, ['presentation-smoke.mjs'], consumerDirectory);
 
   if (target.id === 'library') {
     await writeFile(join(consumerDirectory, 'model-router-smoke.mjs'), `
@@ -227,13 +215,6 @@ try {
     // The SEIHouse audio player is SEN's sound (a peer), installed at the exact build this repository locks.
     const audioPlayer = JSON.parse(await readFile(join(consumerDirectory, 'node_modules/@seihouse/audio-player/package.json'), 'utf8'));
     assert.equal(audioPlayer.version, lock.packages['node_modules/@seihouse/audio-player'].version);
-  }
-  if (harnessCore) {
-    assert(!/@seihouse\/(sen|library|ui|front-desk)/.test(JSON.stringify(installedManifest)));
-    const { existsSync } = await import('node:fs');
-    for (const other of ['sen', 'library', 'ui', 'front-desk', 'audio-player']) {
-      assert(!existsSync(join(consumerDirectory, 'node_modules/@seihouse', other)), `@seihouse/${other} must not be installed`);
-    }
   }
   const linked = target.smokeDependencies.length > 0
     ? ` linked against ${target.smokeDependencies.join(', ')},`

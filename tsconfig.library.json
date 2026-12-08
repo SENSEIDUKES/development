@@ -11,8 +11,6 @@
     // `src/components/` and emits a second copy of the engine's types inside
     // the Library package. `build:package` builds SEN first, so these exist.
     "paths": {
-      "@seihouse/harness": ["./dist/harness/dist/types/package/harness/index.d.ts"],
-      "@seihouse/harness/*": ["./dist/harness/dist/types/package/harness/*.d.ts"],
       "@seihouse/sen": ["./dist/sen/dist/types/package/sen/index.d.ts"],
       "@seihouse/sen/*": ["./dist/sen/dist/types/package/sen/*.d.ts"],
       "@seihouse/library": ["./src/package/library/index.ts"],

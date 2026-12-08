@@ -6,7 +6,6 @@ const NEVER_PUBLISHED = [
 ];
 /** Each package's own build configuration and declaration project. */
 const CONFIGS = {
-  harness: { viteConfig: 'vite.harness.config.ts', tsconfig: 'tsconfig.harness.json' },
   sen: { viteConfig: 'vite.package.config.ts', tsconfig: 'tsconfig.package.json' },
   library: { viteConfig: 'vite.library.config.ts', tsconfig: 'tsconfig.library.json' },
 };
@@ -15,73 +14,11 @@ const common = id => ({
   styleSheet: id + '.css', ...CONFIGS[id], assets: [],
 });
 export const PACKAGE_TARGETS = {
-  harness: {
-    ...common('harness'),
-    unstyledEntries: ['index'],
-    forbiddenBundleContents: [...NEVER_PUBLISHED, ['@seihouse/sen', 'SEN dependency'], ['@seihouse/library', 'Library dependency'], ['@seihouse/ui', 'UI dependency'], ['@seihouse/front-desk', 'Front Desk dependency'], ['media.seihouse.org', 'first-party media'], ['celestialaudio.seihouse.org', 'first-party catalog']],
-    typeDependencies: [], smokeDependencies: [],
-    smokeExports: {
-      '@seihouse/harness': [
-        'HARNESS_PACKAGE_VERSION',
-        'cloneHarnessValue',
-        'defaultHarnessRuntime',
-        'stableHarnessId',
-        'CAPA_PROMPT_TOKEN_LIMIT',
-        'HARNESS_SKILL_APPLICATIONS',
-        'HARNESS_SKILL_INSTRUCTION_LIMIT',
-        'assembleCapaPrompt',
-        'assembleRequiredSlotSkills',
-        'createHarnessSkillCatalog',
-        'freezeHarnessSkillLoadout',
-        'harnessSkillKey',
-        'isAuthoringHarnessSkill',
-        'managedCapaSkillSignature',
-        'resolveHarnessSkill',
-        'resolveManagedCapaSkills',
-        'validateHarnessSkillManifest',
-        'DEFAULT_CHARACTERS_PER_TOKEN',
-        'estimateSectionTokens',
-        'isProtectedSection',
-        'measureSection',
-        'assertPromptSkeleton',
-        'composePromptParts',
-        'promptSkeletonHeadingsOf',
-        'promptSkeletonParts',
-      ],
-    },
-    smokeTypes: `
-      import {
-        HARNESS_PACKAGE_VERSION,
-        assembleCapaPrompt,
-        composePromptParts,
-        createHarnessSkillCatalog,
-        freezeHarnessSkillLoadout,
-        measureSection,
-        type CapaSlotDefinition,
-        type HarnessSkillManifest,
-      } from '@seihouse/harness';
-      type StudioSlot = 'engineer' | 'tone';
-      const slots: readonly CapaSlotDefinition<StudioSlot, 'mix', 'phase'>[] = [
-        { id: 'engineer', label: 'Engineer', description: 'Mix strategy.', readBy: 'mix', installable: true },
-        { id: 'tone', label: 'Tone', description: 'Phase-managed rules.', readBy: 'mix', managedBy: 'phase', installable: false },
-      ];
-      const manifest: HarnessSkillManifest<StudioSlot> = {
-        id: 'studio.engineer', version: '1.0.0', name: 'Mix Engineer', description: 'Guides the mix.',
-        slot: 'engineer', applications: ['generation'], instructions: 'Balance vocals first.',
-      };
-      const catalog = createHarnessSkillCatalog([manifest], slots);
-      const loadout = freezeHarnessSkillLoadout({ slots, equipped: { engineer: manifest }, catalog, capturedAt: '2026-12-08T00:00:00.000Z' });
-      const capa = assembleCapaPrompt({ slots, loadout });
-      const section = measureSection('session', { bpm: 120 }, { protected: true });
-      const prompt = composePromptParts(['role', 'how'] as const, { role: '# ROLE', how: '# HOW' }, { role: 'Mix.', how: capa.text });
-      void HARNESS_PACKAGE_VERSION; void section; void prompt;
-    `,
-  },
   sen: {
     ...common('sen'),
     unstyledEntries: ['index', 'audio', 'contracts', 'generation', 'reader-runtime', 'translation', 'arc-goals', 'harness-generation', 'presentation', 'meaning-engine'],
     forbiddenBundleContents: [...NEVER_PUBLISHED, ['@seihouse/library', 'Library dependency'], ['media.seihouse.org/SEN/AUDIO/', 'first-party audio catalog'], ['library-auth-backdrop', 'Library auth artwork']],
-    typeDependencies: ['harness'], smokeDependencies: ['harness'],
+    typeDependencies: [], smokeDependencies: [],
     smokeExports: {
       '@seihouse/sen/meaning-engine': ['packFingerprint', 'meaningSimilarity', 'meaningFit', 'pickSpread'],
       '@seihouse/sen/highlight-engine': ['HighlightEngine', 'usePassageSelection', 'normalizePassageSelection', 'replacePassage', 'createManualSoundCue', 'ManualCuePicker'],
@@ -145,7 +82,7 @@ export const PACKAGE_TARGETS = {
     ...common('library'),
     unstyledEntries: ['index', 'cultivation', 'energy', 'dao-pillar', 'media', 'presentation', 'model-router-server'],
     forbiddenBundleContents: NEVER_PUBLISHED,
-    typeDependencies: ['harness', 'sen'], smokeDependencies: ['harness', 'sen'],
+    typeDependencies: ['sen'], smokeDependencies: ['sen'],
     smokeExports: {
       '@seihouse/library': ['LIBRARY_PACKAGE_VERSION'],
       '@seihouse/library/presentation': ['LibraryPresentationProvider'],

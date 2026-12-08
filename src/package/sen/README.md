@@ -1,5 +1,14 @@
 # `@seihouse/sen`
 
+**0.44.0 (2026-12-08):** Peers on `@seihouse/harness` **0.1.0**, built in its own
+private repository (`SENSEIDUKES/seihouse-harness`) and installed from `vendor/`
+(PR 1, steps 1a and 1b of `docs/plans/harness-extraction-plan.md`). The neutral
+HARNESS machinery (pure runtime/ID helpers, generic skill/request contracts, CAPA
+catalog/loadout/assembly, section budgeting, and prompt skeleton composition) now
+lives in `@seihouse/harness`, while `./harness-generation` keeps its exact export
+surface, SEN CAPA slots, managed resolvers, Story Information Packet, and storage
+schema 50 unchanged.
+
 **0.43.0 (2026-11-08):** Peers on `@seihouse/front-desk` **0.2.0**, now built in its
 own repository and installed from `vendor/` (step 2 of the Front Desk plan). SEN's
 use of it is unchanged: `storyKnowledge` writes a story's knowledge in Front Desk's

@@ -2,7 +2,7 @@
 
 - **Created:** 2026-12-08
 - **Owner:** SENSEI
-- **Status:** Step 1a built (2026-12-08); step 1b in progress (lift to private repository and vendor back).
+- **Status:** Steps 1a and 1b built (2026-12-08). `@seihouse/harness@0.1.0` lives in private `SENSEIDUKES/seihouse-harness` (`e34a33a`) and is installed here from `vendor/seihouse-harness-0.1.0.tgz`.
 - **Precedent:** [`docs/plans/front-desk-plan.md`](./front-desk-plan.md) (steps 1 and 2, 2026-11-08).
 
 ## Decisions locked by SENSEI (2026-12-08)
@@ -49,8 +49,11 @@
   `HARNESS_BOUNDARY`, wired SEN and `src/server/harness-generation/prompt.ts` to
   consume it, updated vocabulary implementation owners and docs, and verified
   against golden snapshots and CI.
-- **Step 1b (next):** Lift `@seihouse/harness` to its own private repository
-  with standalone tests and a non-novel sample host, pack with `npm pack`,
-  vendor into `vendor/seihouse-harness-0.1.0.tgz` with provenance in
-  `vendor/harness-artifacts.json`, and verify the full suite against the
-  vendored package.
+- **Step 1b (built 2026-12-08):** Lifted `@seihouse/harness@0.1.0` into private
+  `SENSEIDUKES/seihouse-harness` (`e34a33affaf4cbc9acef1b66fa3d341290ac3ba1`)
+  with standalone unit tests, a runnable non-novel studio example, and an
+  offline zero-peer `check:standalone` consumer check; packed into
+  `vendor/seihouse-harness-0.1.0.tgz` with provenance in
+  `vendor/harness-artifacts.json` (checked by `check:ui-artifacts`); removed the
+  temporary in-repo copy and verified SEN and the Library against the vendored
+  package.

@@ -33,6 +33,19 @@ shared beneath SEN and the Library. To change it, work in its repository, bump i
 version there, pack it into this folder, and update the record, the root
 `package.json` and `package-lock.json`, then run `npm ci`.
 
+## SEIHouse HARNESS core
+
+`seihouse-harness-0.1.0.tgz` is `@seihouse/harness` 0.1.0, built from the
+private `SENSEIDUKES/seihouse-harness` repository with `npm run verify` and
+`npm pack`. Its source commit and SHA-512 integrity are in
+`harness-artifacts.json`, and `npm run check:ui-artifacts` checks them as it
+checks the UI kit and Front Desk. HARNESS core is plain TypeScript (zero React,
+zero browser-only APIs, zero dependencies or peers) owning the neutral CAPA
+mechanism, section budgeting, prompt skeleton parts-list composition, and pure
+runtime/ID helpers shared beneath SEN and SEA/Riff. To change it, work in its
+repository, bump its version there, pack it into this folder, and update the
+record, the root `package.json` and `package-lock.json`, then run `npm ci`.
+
 ## SPP intake adapter
 
 `seihouse-productions-package-0.2.0.tgz` is built from the official standalone
@@ -84,6 +97,8 @@ Display under its own notices for authorized SEIHouse products. To refresh, pack
 release from FONT-LAB the same way, update `font-artifacts.json`, and run `npm ci`.
 
 ## History
+
+- **2026-12-08:** Added SEIHouse HARNESS core 0.1.0 (`seihouse-harness-0.1.0.tgz`), the neutral HARNESS core lifted out of SEN into private `SENSEIDUKES/seihouse-harness` (step 1b of `docs/plans/harness-extraction-plan.md`), with `harness-artifacts.json`.
 
 - **2026-11-16:** Adopted UI 0.25.0 from merged UI #120 for the integrated NovelExpanded header. Updated the root dependency, lockfile and per-artifact provenance. Library UI and Front Desk retain their existing artifacts with explicit UI peer overrides.
 

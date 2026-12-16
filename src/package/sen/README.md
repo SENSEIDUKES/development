@@ -1,5 +1,8 @@
 # `@seihouse/sen`
 
+**0.45.0 (2026-12-16)** uses the shared Front Desk 0.5.0 peer.
+Install the same Front Desk artifact in the host and both packages.
+
 **0.44.0 (2026-12-08):** Peers on `@seihouse/harness` **0.1.0**, built in its own
 private repository (`SENSEIDUKES/seihouse-harness`) and installed from `vendor/`
 (PR 1, steps 1a and 1b of `docs/plans/harness-extraction-plan.md`). The neutral

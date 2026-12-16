@@ -92,6 +92,12 @@ for (const { record, repository, names, source } of VENDORED) {
     const artifact = provenance.artifacts[packageName];
     assert.match(artifact.sourceCommit, /^[a-f0-9]{40}$/, packageName + ' requires a source commit');
     source(artifact);
+    if (name === 'front-desk') {
+      for (const host of ['sen', 'library']) {
+        const peer = readJson(`src/package/${host}/package.json`).peerDependencies[packageName];
+        assert.equal(peer, artifact.version, `${host} and the app must share one Front Desk release`);
+      }
+    }
   }
   // The vendored tarballs keep the same name and version across source commits, so
   // `npm install` over a restored `node_modules` reports "up to date" and leaves

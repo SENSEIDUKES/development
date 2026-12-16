@@ -1,5 +1,8 @@
 # `@seihouse/library`
 
+**0.40.0 (2026-12-16)** uses the shared Front Desk 0.5.0 peer. Library also requires SEN 0.45.0 or newer.
+Install the same Front Desk artifact in the host and both packages.
+
 **Unreleased (2026-11-23):** `./world-card` `WorldCardInfo` (and `StoryDetailScreen`) take
 `onOpenBlueprint`: a Blueprint row above Portal, absent without it. `./stories` `StoryPages`
 takes `onOpenBlueprint` and shows the row for the creator (`blueprintAccess`), or for a reader

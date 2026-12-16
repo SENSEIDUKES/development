@@ -16,7 +16,7 @@ SEN is therefore never "a Library feature". They ship as separate packages from 
 | --- | --- | --- |
 | `@seihouse/sen` | [`src/package/sen/`](./src/package/sen/README.md) | The portable expanded-narrative engine |
 | `@seihouse/library` | [`src/package/library/`](./src/package/library/README.md) | SEIHouse's first-party surfaces built on it |
-| `@seihouse/front-desk` | `vendor/seihouse-front-desk-0.2.0.tgz` (private `SENSEIDUKES/seihouse-front-desk`) | SEIHouse Front Desk: an app's front desk in one character, a SEIHouse ecosystem piece shared beneath both (the Familiar in Novel Expanded) |
+| `@seihouse/front-desk` | `vendor/seihouse-front-desk-0.5.0.tgz` (private `SENSEIDUKES/seihouse-front-desk`) | SEIHouse Front Desk: an app's front desk in one character, a SEIHouse ecosystem piece shared beneath both (the Familiar in Novel Expanded) |
 | `@seihouse/harness` | `vendor/seihouse-harness-0.1.0.tgz` (private `SENSEIDUKES/seihouse-harness`) | SEIHouse HARNESS core: neutral CAPA, section budget, and prompt skeleton machinery shared beneath SEN and SEA/Riff |
 
 **Library may depend on SEN. SEN must never depend on Library. Front Desk and HARNESS core depend on neither (nor on each other).** [`src/package/README.md`](./src/package/README.md) explains how a surface is assigned to a lane, and `npm run check:package-boundaries` enforces it.

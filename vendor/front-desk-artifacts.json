@@ -1,13 +1,13 @@
 {
   "repository": "https://github.com/SENSEIDUKES/seihouse-front-desk",
-  "sourceCommit": "86d7e944713a9d3ff6077da395e646fa8f234193",
+  "sourceCommit": "1801352a563b885c325c126bd64a1dd94fafff7a",
   "artifacts": {
     "@seihouse/front-desk": {
       "version": "0.5.0",
       "file": "vendor/seihouse-front-desk-0.5.0.tgz",
-      "integrity": "sha512-/WUdkymAmkoPfFqw9w3xKvc1Bwd7phkD2DHK5PCHA8dHTuJrKh+Q4KJgBLuJS92kdq7c0/iVmxRPrprDTXN39g==",
-      "sourceCommit": "86d7e944713a9d3ff6077da395e646fa8f234193",
-      "commit": "https://github.com/SENSEIDUKES/seihouse-front-desk/commit/86d7e944713a9d3ff6077da395e646fa8f234193"
+      "integrity": "sha512-YepkqMfaMUQnIz6xYU+iJBuNK05OUvod0nr5qXJ7XUeKCd101kit7g5WKSDL+OAcEG/6rDroieu+aXpakKG7aQ==",
+      "sourceCommit": "1801352a563b885c325c126bd64a1dd94fafff7a",
+      "commit": "https://github.com/SENSEIDUKES/seihouse-front-desk/commit/1801352a563b885c325c126bd64a1dd94fafff7a"
     }
   }
 }

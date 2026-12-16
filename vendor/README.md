@@ -3,7 +3,7 @@
 The shared UI artifact is built from reviewed UI PR [#120](https://github.com/SENSEIDUKES/UI/pull/120), merged source `8321596193b13c1f18066153d09511197247da50`:
 
 - `@seihouse/ui@0.25.0` supplies the full-header decorative layer, shared choreography player and opt-in NovelExpanded artwork. The source PR's complete CI passed and both review threads were resolved before adoption.
-- The Library skin is the `@seihouse/ui/sen` entry of that same tarball (with `@seihouse/ui/sen.css`). UI retired the separate `@seihouse/library-ui` package in 0.21.0; Development stopped installing its 0.10.1 artifact on 2026-11-20. Front Desk 0.2.0's exact 0.12.0 UI peer is explicitly overridden to the root artifact.
+- The Library skin is the `@seihouse/ui/sen` entry of that same tarball (with `@seihouse/ui/sen.css`). UI retired the separate `@seihouse/library-ui` package in 0.21.0; Development stopped installing its 0.10.1 artifact on 2026-11-20. Front Desk accepts the root UI version directly.
 
 The locked `@seihouse/audio-player@5.2.0` build declares an exact optional UI
 0.10.1 peer. Development scopes an npm override to that package's UI peer, using
@@ -24,14 +24,14 @@ No registry publication or repository visibility change is required.
 
 ## SEIHouse Front Desk
 
-`seihouse-front-desk-0.2.0.tgz` is `@seihouse/front-desk` 0.2.0, built from the
+`seihouse-front-desk-0.5.0.tgz` is `@seihouse/front-desk` 0.5.0, built from the
 private `SENSEIDUKES/seihouse-front-desk` repository with `npm run verify` and
 `npm pack`. Its source commit and SHA-512 integrity are in
 `front-desk-artifacts.json`, and `npm run check:ui-artifacts` checks them as it
 checks the UI kit. Front Desk is the Familiar's controller, card and voice engines,
 shared beneath SEN and the Library. To change it, work in its repository, bump its
-version there, pack it into this folder, and update the record, the root
-`package.json` and `package-lock.json`, then run `npm ci`.
+version there and copy the same tarball used by the other hosts here. Update the record,
+root manifest, lockfile and both package peers. Run `npm ci` and `npm run check:ui-artifacts`.
 
 ## SEIHouse HARNESS core
 

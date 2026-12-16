@@ -200,7 +200,11 @@ have no `reference/` folder.
   controller, card and voice engines) is shared infrastructure beneath both,
   built in the private `SENSEIDUKES/seihouse-front-desk` repository and
   installed from `vendor/` like the UI kit; change it there, not here, and
-  re-vendor it (`vendor/README.md`).
+  re-vendor it (`vendor/README.md`). Keep the Familiar's art, wording, content
+  and host actions here. Extend shared interaction, voice, confirmation,
+  companion, bubble and symbol behavior in Front Desk first. Use the same
+  package artifact as the other hosts and align the app, SEN and Library peers.
+  `npm run check:ui-artifacts` checks the release and both peer declarations.
   `npm run check:package-boundaries` walks the real import graph and fails on
   the file that breaks the rule; `npm run build:package` re-checks the built
   output. Workshop code consumes package surfaces through `@seihouse/sen/*`

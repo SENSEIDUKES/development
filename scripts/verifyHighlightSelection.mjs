@@ -53,7 +53,11 @@ for (const [name, browserType, touch] of [['chromium-mouse', chromium, false], [
         requestAnimationFrame(check);
       }));
       // This is a real browser touch stream, not a range installed by the test.
+      // A settled fling can leave the first word above the viewport. Recenter
+      // after the swipe has ended so the long press reaches the intended word.
+      await paragraph.evaluate(element => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
       const held = await point(15);
+      assert.ok(held.y > 0 && held.y < page.viewportSize().height, 'Long press must start on screen');
       await send('touchStart', held);
       await page.getByRole('button', { name: 'Select text', exact: true }).waitFor();
       await send('touchEnd');

@@ -32,7 +32,10 @@ const AUTHOR_DOCX = () => buildDocx([
 const pack = async (
   files: { path: string; data: Uint8Array; mediaType?: string }[],
   extensions?: Record<string, unknown>,
+  // Keeps the Word file alone, as packages made before SPP 0.3 did and as unreadable ones still must be.
+  documents?: 'preserve',
 ) => inspectHarnessSpp(new Uint8Array(await createPack({
+  documents,
   name: 'CAPA AUTHOR',
   description: 'Test-only Word instruction package',
   files,
@@ -122,15 +125,15 @@ describe('SPP packages carrying Word instructions', () => {
   });
 
   it('rejects empty, malformed and unreadable Word documents with a clear message', async () => {
-    const empty = await pack([{ path: 'assets/empty.docx', data: buildDocx(docxParagraph('   ')), mediaType: DOCX_MEDIA_TYPE }]);
+    const empty = await pack([{ path: 'assets/empty.docx', data: buildDocx(docxParagraph('   ')), mediaType: DOCX_MEDIA_TYPE }], undefined, 'preserve');
     expect(() => readHarnessSppText(empty, 'assets/empty.docx'))
       .toThrow('This Word document contains no readable text.');
 
-    const partless = await pack([{ path: 'assets/partless.docx', data: buildDocxWithoutDocumentPart(), mediaType: DOCX_MEDIA_TYPE }]);
+    const partless = await pack([{ path: 'assets/partless.docx', data: buildDocxWithoutDocumentPart(), mediaType: DOCX_MEDIA_TYPE }], undefined, 'preserve');
     expect(() => readHarnessSppText(partless, 'assets/partless.docx'))
       .toThrow('This Word document has no readable document part. Save it again as .docx and repackage it.');
 
-    const malformed = await pack([{ path: 'assets/malformed.docx', data: new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x01, 0x02]), mediaType: DOCX_MEDIA_TYPE }]);
+    const malformed = await pack([{ path: 'assets/malformed.docx', data: new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x01, 0x02]), mediaType: DOCX_MEDIA_TYPE }], undefined, 'preserve');
     expect(() => readHarnessSppText(malformed, 'assets/malformed.docx'))
       .toThrow('This Word document could not be opened. Save it again as .docx and repackage it.');
 
@@ -138,7 +141,7 @@ describe('SPP packages carrying Word instructions', () => {
       path: 'assets/undecodable.docx',
       data: zipSync({ 'word/document.xml': new Uint8Array([0xff, 0xfe, 0xff]) }),
       mediaType: DOCX_MEDIA_TYPE,
-    }]);
+    }], undefined, 'preserve');
     expect(() => readHarnessSppText(undecodable, 'assets/undecodable.docx'))
       .toThrow('This Word document could not be decoded as UTF-8 text.');
   });
@@ -175,7 +178,10 @@ describe('SPP packages carrying Word instructions', () => {
   });
 
   it('preselects the only instruction file a package carries', async () => {
-    expect(defaultHarnessSppInstructionPath(await docxPack())).toBe(DOCX_PATH);
+    const content = await docxPack();
+    // The plain-text copy beside the Word file repeats it, so it is never a second choice.
+    expect(content.manifest.files.map(file => file.path)).toEqual([DOCX_PATH, `${DOCX_PATH}.txt`]);
+    expect(defaultHarnessSppInstructionPath(content)).toBe(DOCX_PATH);
   });
 
   it('installs into the slot its package declares and refuses any other', async () => {

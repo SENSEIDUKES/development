@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
+import '../../test-utils/singleByteArray';
 import { createPack } from 'seihouse-productions-package';
 import { webcrypto } from 'node:crypto';
 import { createRegisteredMediaPackCatalog } from '@seihouse/library/media';

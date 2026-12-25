@@ -1,4 +1,4 @@
-import { intakePack, type PackContent, type PackInput } from 'seihouse-productions-package';
+import { intakePack, readableLinks, type PackContent, type PackInput } from 'seihouse-productions-package';
 import { CAPA_SCHEMA, createHarnessSkillCatalog, HARNESS_SKILL_INSTRUCTION_LIMIT, validateHarnessSkillManifest, validateTranslationGlossaryResource, harnessSkillKey, type HarnessSkillApplication, type HarnessSkillManifest, type HarnessSkillSlotId, type HarnessTranslationGlossaryResource } from '@seihouse/sen/harness-generation';
 import type { SenLanguageCode } from '@seihouse/sen';
 import type { SkillPackage } from '@seihouse/library/stories';
@@ -48,7 +48,10 @@ export const isHarnessSppInstructionFile = (mediaType: string, bytes: Uint8Array
  * instructions. The host still selects one explicitly; nothing is guessed.
  */
 export function harnessSppInstructionFiles(content: PackContent) {
+  // Newer packages carry a plain-text copy beside each Word file. It repeats that file, so it is not another choice.
+  const copies = new Set(readableLinks(content.manifest).filter(link => link.derived).map(link => link.path));
   return content.manifest.files.filter(file => {
+    if (copies.has(file.path)) return false;
     const bytes = content.assets.get(file.path);
     return Boolean(bytes) && isHarnessSppInstructionFile(file.mediaType, bytes!);
   });

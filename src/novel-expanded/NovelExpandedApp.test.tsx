@@ -28,6 +28,7 @@ import { LIBRARY_SOUND_WORDS_PRESET } from '../host/media/soundWordPacks';
 import { createMemoryDeviceMediaPackStore, DeviceMediaUrls } from '../host/media/deviceMediaPacks';
 import { LIBRARY_BASE_MEDIA } from '../host/media/libraryCatalog';
 import { createLibraryMediaPort } from '@seihouse/library/media';
+import '../test-utils/singleByteArray';
 import { createPack } from 'seihouse-productions-package';
 import { piecesForMood, storySoundtrack } from '@seihouse/sen/reader-runtime';
 import { MENU_MUSIC_PIECES } from '../host/media/menuMusicCatalog';

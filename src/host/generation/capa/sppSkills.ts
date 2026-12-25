@@ -48,13 +48,15 @@ export const isHarnessSppInstructionFile = (mediaType: string, bytes: Uint8Array
  * instructions. The host still selects one explicitly; nothing is guessed.
  */
 export function harnessSppInstructionFiles(content: PackContent) {
-  // Newer packages carry a plain-text copy beside each Word file. It repeats that file, so it is not another choice.
-  const copies = new Set(readableLinks(content.manifest).filter(link => link.derived).map(link => link.path));
-  return content.manifest.files.filter(file => {
-    if (copies.has(file.path)) return false;
+  const usable = content.manifest.files.filter(file => {
     const bytes = content.assets.get(file.path);
     return Boolean(bytes) && isHarnessSppInstructionFile(file.mediaType, bytes!);
   });
+  // Newer packages carry a plain-text copy beside each Word file. It repeats that file, so it is not
+  // another choice. A PDF can't be installed itself, so its copy stays.
+  const copies = new Set(readableLinks(content.manifest)
+    .filter(link => link.derived && usable.some(file => file.path === link.source)).map(link => link.path));
+  return usable.filter(file => !copies.has(file.path));
 }
 
 /**

@@ -184,6 +184,19 @@ describe('SPP packages carrying Word instructions', () => {
     expect(defaultHarnessSppInstructionPath(content)).toBe(DOCX_PATH);
   });
 
+  it('offers the readable copy of a PDF, which cannot be installed itself', async () => {
+    const path = 'assets/style.pdf';
+    const content = await pack([{ path, data: encoder.encode([
+      '%PDF-1.4', '1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj', '2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj',
+      '3 0 obj<</Type/Page/Parent 2 0 R/Resources<</Font<</F1 5 0 R>>>>/Contents 4 0 R>>endobj',
+      '4 0 obj<</Length 44>>stream', 'BT /F1 12 Tf 20 20 Td (Write plainly.) Tj ET', 'endstream endobj',
+      '5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>endobj', 'trailer<</Root 1 0 R>>', '%%EOF',
+    ].join('\n')), mediaType: 'application/pdf' }]);
+    expect(content.manifest.files.map(file => file.path)).toEqual([path, `${path}.txt`]);
+    expect(defaultHarnessSppInstructionPath(content)).toBe(`${path}.txt`);
+    expect(readHarnessSppText(content, `${path}.txt`)).toContain('Write plainly.');
+  });
+
   it('installs into the slot its package declares and refuses any other', async () => {
     const content = await docxPack({ [SPP_CAPA_EXTENSION]: { slot: 'author' } });
 

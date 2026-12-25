@@ -52,11 +52,15 @@ export function harnessSppInstructionFiles(content: PackContent) {
     const bytes = content.assets.get(file.path);
     return Boolean(bytes) && isHarnessSppInstructionFile(file.mediaType, bytes!);
   });
-  // Newer packages carry a plain-text copy beside each Word file. It repeats that file, so it is not
-  // another choice. A PDF can't be installed itself, so its copy stays.
-  const copies = new Set(readableLinks(content.manifest)
-    .filter(link => link.derived && usable.some(file => file.path === link.source)).map(link => link.path));
-  return usable.filter(file => !copies.has(file.path));
+  // Newer packages carry a plain-text copy beside each Word file. The two say the same thing, so only
+  // one is offered: the Word file when this host can read it, otherwise the copy. A PDF can't be
+  // installed itself, so its copy always stays.
+  const repeated = new Set(readableLinks(content.manifest)
+    .filter(link => link.derived && usable.some(file => file.path === link.source))
+    .map(link => {
+      try { readHarnessSppText(content, link.source); return link.path; } catch { return link.source; }
+    }));
+  return usable.filter(file => !repeated.has(file.path));
 }
 
 /**

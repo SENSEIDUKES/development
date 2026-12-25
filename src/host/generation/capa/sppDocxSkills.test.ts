@@ -184,6 +184,15 @@ describe('SPP packages carrying Word instructions', () => {
     expect(defaultHarnessSppInstructionPath(content)).toBe(DOCX_PATH);
   });
 
+  it('offers the readable copy when only it can be read here', async () => {
+    const path = 'assets/prefixed.docx';
+    // Valid Word XML under another namespace prefix.
+    const content = await pack([{ path, mediaType: DOCX_MEDIA_TYPE, data: zipSync({ 'word/document.xml': encoder.encode(
+      '<x:document xmlns:x="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><x:body><x:p><x:r><x:t>Write plainly.</x:t></x:r></x:p></x:body></x:document>') }) }]);
+    expect(defaultHarnessSppInstructionPath(content)).toBe(`${path}.txt`);
+    expect(createHarnessSppSkill(content, `${path}.txt`, 'author').instructions).toBe('Write plainly.');
+  });
+
   it('offers the readable copy of a PDF, which cannot be installed itself', async () => {
     const path = 'assets/style.pdf';
     const content = await pack([{ path, data: encoder.encode([

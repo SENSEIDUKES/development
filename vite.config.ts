@@ -36,6 +36,19 @@ const productionReaderSnapshot = (): Plugin => {
   const firebaseAuth = fileURLToPath(new URL('./src/components/reader-chamber/reference/host/firebaseAuth.ts', import.meta.url));
   return {
     name: 'production-reader-snapshot',
+    // The frozen Reader still uses the old delivery hosts. Adapt only its URLs
+    // at the Workshop boundary, preserving file_path IDs and the original snapshot.
+    transform(code, id) {
+      if (!id.startsWith(snapshot) || !code.includes('https://')) return null;
+      const media = 'https://media.seihouse.org/';
+      const updated = code
+        .replaceAll('https://celestialaudio.seihouse.org/DEFAULT/atmosphere/', media + 'SEN/AUDIO/SOUNDSCAPE/atmosphere/')
+        .replaceAll('https://celestialaudio.seihouse.org/DEFAULT/', media + 'SEN/AUDIO/CUE/')
+        .replaceAll('https://celestialaudio.seihouse.org/AUDIO', media + 'SEN/AUDIO/SOUNDSCAPE')
+        .replaceAll('https://images.seihouse.org/AGENT%20EMBLEM/', media + 'SHARED/IMAGE/AGENT/')
+        .replaceAll('https://pub-e482c2dbbb984c3c87ecdd8ae3a92183.r2.dev/LIBRARY/images/LIBRARY%20BACKDROPS/', media + 'SEN/IMAGE/BACKDROP/LIBRARY%20BACKDROPS/');
+      return updated === code ? null : { code: updated, map: null };
+    },
     enforce: 'pre',
     resolveId: (source, importer) =>
       source === 'firebase/auth' && importer?.startsWith(snapshot) ? firebaseAuth : null,

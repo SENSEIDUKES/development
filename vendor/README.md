@@ -48,13 +48,13 @@ record, the root `package.json` and `package-lock.json`, then run `npm ci`.
 
 ## SPP intake adapter
 
-`seihouse-productions-package-0.2.0.tgz` is built from the official standalone
-`SENSEIDUKES/seihouse-productions-package` source at `37d82c412384afc663d490a3b9c3abe4f4af3de0`
-(`350e3c0` plus one change, merged as SEIHouse/SEIHouse-Package#12), built with `npm run build`
-and `npm pack`. 0.2.0 (2026-10-11) adds only `MAX_LIMITS`, a safety ceiling above the
-unchanged defaults (1 GiB packs, 512 MiB files, 4096 entries), so a host can raise its
-own limits to keep audio. The SPP repository's later document-intake changes on its
-`main` (readable text added to Word files at packing) are not in it.
+`seihouse-productions-package-0.8.0.tgz` is built from the official standalone
+[SEIHouse/SEIHouse-Package](https://github.com/SEIHouse/SEIHouse-Package) source at
+`b9f39ec9b36c7cc8a49dff8faaf4ce757a21199f` with `npm run build` and `npm pack`. Riff and Studios use
+the same tarball. Since 0.2.0 it adds file names in every language, shared package types, standard
+places for language, license and requirements, readable text beside Word files, large audio read in
+pieces, and SEIHouse's one shared create screen (`seihouse-productions-package/create/react`, see its
+`CREATE.md`). NovelExpanded opens packages and has no create screen. If it gains one, use that screen.
 The package lock pins the tarball integrity. Its included `SPP_AGENT_SETUP.md`
 governs intake: validate first, select manifest files explicitly, then pass decoded
 content into the host's existing model context. SPP is a Development host dependency;

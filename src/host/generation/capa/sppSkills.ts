@@ -1,4 +1,4 @@
-import { intakePack, type PackContent, type PackInput } from 'seihouse-productions-package';
+import { intakePack, readableLinks, type PackContent, type PackInput } from 'seihouse-productions-package';
 import { CAPA_SCHEMA, createHarnessSkillCatalog, HARNESS_SKILL_INSTRUCTION_LIMIT, validateHarnessSkillManifest, validateTranslationGlossaryResource, harnessSkillKey, type HarnessSkillApplication, type HarnessSkillManifest, type HarnessSkillSlotId, type HarnessTranslationGlossaryResource } from '@seihouse/sen/harness-generation';
 import type { SenLanguageCode } from '@seihouse/sen';
 import type { SkillPackage } from '@seihouse/library/stories';
@@ -48,10 +48,19 @@ export const isHarnessSppInstructionFile = (mediaType: string, bytes: Uint8Array
  * instructions. The host still selects one explicitly; nothing is guessed.
  */
 export function harnessSppInstructionFiles(content: PackContent) {
-  return content.manifest.files.filter(file => {
+  const usable = content.manifest.files.filter(file => {
     const bytes = content.assets.get(file.path);
     return Boolean(bytes) && isHarnessSppInstructionFile(file.mediaType, bytes!);
   });
+  // Newer packages carry a plain-text copy beside each Word file. The two say the same thing, so only
+  // one is offered: the Word file when this host can read it, otherwise the copy. A PDF can't be
+  // installed itself, so its copy always stays.
+  const repeated = new Set(readableLinks(content.manifest)
+    .filter(link => link.derived && usable.some(file => file.path === link.source))
+    .map(link => {
+      try { readHarnessSppText(content, link.source); return link.path; } catch { return link.source; }
+    }));
+  return usable.filter(file => !repeated.has(file.path));
 }
 
 /**

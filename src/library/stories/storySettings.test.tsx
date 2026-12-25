@@ -15,6 +15,7 @@ import { LIBRARY_BASE_MEDIA } from '../../host/media/libraryCatalog';
 import { createMemoryDeviceMediaPackStore, DeviceMediaUrls } from '../../host/media/deviceMediaPacks';
 import { useDeviceMediaPacks } from '../../host/media/useDeviceMediaPacks';
 import { inspectHarnessSkillPackage } from '../../host/generation/capa/sppSkills';
+import '../../test-utils/singleByteArray';
 import { createPack } from 'seihouse-productions-package';
 import { COVER_REVEAL_HOLD_MS } from './StoryCoverManifest';
 

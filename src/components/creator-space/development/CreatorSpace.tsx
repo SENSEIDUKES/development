@@ -171,10 +171,10 @@ function WorldsRow({ worlds, onContinueWorld, onOpenWorld, onEditWorld }: {
     <ul ref={rowRef} className="creator-space-rail creator-space-worlds" aria-label="Your worlds">
       {worlds.map(world => {
         const cover = world.imageUrl ?? fallbackCover(world.id, homeImages);
-        const isSelected = world.id === selected.id;
+        const shown = cover ? { ...world, imageUrl: cover } : world;
         return <li key={world.id}>
-          <WorldCard face="compact" world={world} cover={cover} fallbackCover={!world.imageUrl}
-            selected={isSelected} onOpen={() => { setSelectedId(world.id); onOpenWorld(cover ? { ...world, imageUrl: cover } : world); }} />
+          <WorldCard world={shown} fallbackCover={!world.imageUrl} displayStatus={{ view: 'library', value: world.status }}
+            selected={world.id === selected.id} onOpen={() => { setSelectedId(world.id); onOpenWorld(shown); }} />
         </li>;
       })}
     </ul>

@@ -2,15 +2,14 @@
 
 Repository lifecycle and reference rules: [AGENTS.md](../../../AGENTS.md#core-rule).
 
-The Full, Compact, and Info cover cards are faces of one Library world card
-renderer. Home and Create render it through host-specific adapters in this
+The Full card and the Info cover are faces of one Library world card renderer. Home and Create render it through host-specific adapters in this
 folder; the Info page composes its cover face.
 
 | Size | Component | Where it appears |
 | --- | --- | --- |
 | Info page | `WorldCardInfo` with `WorldCard face="info"` | The world detail (`light-novels-home` `StoryDetailScreen`) |
-| Full card | `WorldCard` | Home's discovery grid (`light-novels-home` `LightNovelsHome`) |
-| Compact | `WorldCard face="compact"` | Create's "Your worlds" row (`creator-space` `CreatorSpace`) |
+| Full card | `WorldCard` | Home's discovery grid (`light-novels-home` `LightNovelsHome`) and Create's "Your worlds" row (`creator-space` `CreatorSpace`) |
+| Compact | `WorldCardCompactTile` | Discover's All stories |
 | Feature | `WorldCardFeature` in `WorldCardFeatureCarousel` | Home's Featured |
 | Menu | `WorldCardMenu` | Discover chapter updates and ranking rows |
 
@@ -49,7 +48,7 @@ skin does not restyle them (no gold rim, fill or badge changes), so the app and
 the Workshop render one card. A format other than Novel keeps its corner mark; a
 Novel's information control is the keyboard's and shows only while focused.
 
-## One line, one dot, one MP control (2026-11-04)
+## One line, one MP control (2026-11-04)
 
 Every card reads the same beneath its art: the title, then **genre | creator | status**, the
 creator alive in their elemental lettering (Full, Compact, the Grid's Full cards and the Menu
@@ -57,9 +56,8 @@ row). No card shows a chapter count: a reader may begin a world at any chapter (
 2026-11-04). A world that allows branching ends the line with a small branch mark that always
 keeps its place; the words give way with an ellipsis on a narrow card.
 
-Every card except World Info carries the world's activity mark (`WorldCardActivityMark`), one
-still dot in the cover's top corner: green while readers are in it now, yellow this week, nothing
-for a quiet world. On the Feature card it leads the corner tag.
+No card shows the world's activity (SENSEI, 2026-12-27). It lives in the story information:
+World Info's Information and the panel a press and hold opens.
 
 The Full card keeps its MP control (top-right) to play or pause its motion picture; nothing plays
 until the reader asks (SENSEI, 2026-11-04: a loop that plays by itself cannot be paused and loops
@@ -83,8 +81,8 @@ depend on the Library card.
 ## Folders
 
 - `shared/worldCardContracts.ts` holds the props for each surface. They reuse the existing `HomeWorld`, `StoryDetailDisplay` and `CreatorWorld` display data; there is no new world model.
-- `development/WorldCard.tsx` owns the Full, Compact, and Info cover faces. Create supplies its world, cover, and selection through `face="compact"`; there is no separate Compact component.
-- `development/WorldCardCover.tsx` handles static art for every face; Compact keeps its celestial wash when art is missing.
+- `development/WorldCard.tsx` owns the Full and Info cover faces. Create supplies its own worlds, the chosen one (`selected`) and whether the art is a stand-in (`fallbackCover`).
+- `development/WorldCardCover.tsx` handles static art for every card.
 - `development/` is the active Workshop version, which the real pages render.
 
 ## Mock boundaries
@@ -275,16 +273,6 @@ Info page.
 The Info page does not show Cultivation Rate; its tag slot holds story tags
 only. The contract field remains for a later Library surface.
 
-Compact keeps its shorter 11:12 crop and dark lower gradient. Its title,
-cover-sampled edge glow, press treatment, and translucent `SEIBadge` chapter/status
-pill come from the same rules as Full. Selection holds that same glow.
-The Compact face shows only its title and chapter/status badge. Creator data
-remains available to the Info page, but does not appear on the Compact card.
-Its status comes from
-`CreatorWorld.status`; it does not gain Full's format trigger or Motion Picture control.
-Its card action opens Info; the selected glow remains visual state, while the
-card is exposed to assistive technology as an opening action rather than a toggle.
-
 The Workshop's Activity control previews the Full card's format dialog only;
 the Info page shows no Activity or Branches. Its sample values do not come from
 activity tracking.
@@ -394,6 +382,9 @@ Workshop sample data remains outside the host adapter.
 
 ## Workshop history
 
+- **2026-12-27** — The activity dot is off every card face; activity stays in the story
+  information (SENSEI). Create's "Your worlds" row moved to the Full card, and the square
+  Compact face it used (`face="compact"`) is removed. Compact now means only the browsing tile.
 - **2026-11-23** — World Info gains a **Blueprint** row above Portal (`onOpenBlueprint`; no row
   without it: the host supplies it for the creator, and for readers the creator shares the
   Blueprint with). The chapter sheet no longer lists goals still ahead: only goals reached or

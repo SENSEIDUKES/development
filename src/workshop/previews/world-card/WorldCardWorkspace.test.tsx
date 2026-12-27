@@ -33,7 +33,7 @@ it('shows chapter and ranking menu cards in the existing workspace and opens Wor
   container.remove();
 });
 
-it('opens either Compact world in the existing Info stage and returns to the cards', () => {
+it('opens a Compact world in the existing Info stage and returns to the cards', () => {
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
@@ -41,22 +41,17 @@ it('opens either Compact world in the existing Info stage and returns to the car
     <WorldCardStage view="compact" state={state} onAction={vi.fn()} />
   </LibraryPresentationProvider>));
 
-  act(() => container.querySelector<HTMLElement>('[data-world-card="compact"] .world-card-base-open')!.click());
+  act(() => container.querySelector<HTMLElement>('[data-world-card="compact-tile"] .world-card-compact-tile-open')!.click());
   expect(container.querySelectorAll('section[aria-label="Info page"]')).toHaveLength(1);
-  expect(container.querySelector('[data-world-card="info"]')).not.toBeNull();
   expect(container.querySelector('[data-world-card="info"] h1')?.textContent).toBe('The Last Lotus of the Jade Empire');
   expect(container.querySelector('[data-world-card="info"]')?.textContent).not.toContain('Views');
   expect(container.querySelector('[aria-label^="Connected media for"]')).toBeNull();
-  expect(container.querySelector('[data-world-card="compact"]')).toBeNull();
+  expect(container.querySelector('[data-world-card="compact-tile"]')).toBeNull();
 
   const back = container.querySelector<HTMLButtonElement>('[data-story-detail] button')!;
   expect(back.getAttribute('aria-label')).toBe('Back to cards');
   act(() => back.click());
-  act(() => container.querySelectorAll<HTMLElement>('[data-world-card="compact"] .world-card-base-open')[1].click());
-  expect(container.querySelectorAll('section[aria-label="Info page"]')).toHaveLength(1);
-  expect(container.querySelector('[data-world-card="info"] h1')?.textContent).toBe('Ashes of the Nine Moons');
-  expect(container.querySelector('[aria-label="World information"]')).toBeNull();
-  expect(container.querySelector('[aria-label^="Connected media for"]')).toBeNull();
+  expect(container.querySelector('[data-world-card="compact-tile"]')).not.toBeNull();
 
   act(() => root.unmount());
   container.remove();

@@ -15,7 +15,7 @@ Repository lifecycle and reference rules: [AGENTS.md](../../../AGENTS.md#core-ru
   `/library-shell.html?variant=development&source=main-library&screen=creator-space`
   (add `&worlds=sample` for the sample set)
 - **Created:** 2026-09-26
-- **Last recorded Workshop update:** 2026-11-23
+- **Last recorded Workshop update:** 2026-12-27
 - **Historical source inspection:** 2026-09-26 (Library shell navigation, Home cards, Energy,
   and the chapter workspace were inspected in this repository)
 - **Status:** approved reconstruction (Workshop Replica Mode B), first usable pass
@@ -122,6 +122,8 @@ destinations, tab switches and history, empty and local states, 320/768/1440 wid
 reduced motion. Evidence: `output/playwright/creator-space/`.
 
 ## Workshop history
+
+- **2026-12-27:** Your worlds uses the World Card's Full card, the one Home's grid shows, in the same swipeable row (SENSEI). The old square card is gone. Selecting, Continue and Edit are unchanged.
 
 - **2026-11-23:** In the app, **Edit** opens the world's [World Space](../world-space/README.md) instead of its World Info (SENSEI), the same place the world's card opens.
 

@@ -607,7 +607,7 @@ describe('NovelExpanded: the Library Shell', { timeout: 30_000 }, () => {
     expect(world.querySelector('[data-testid="world-space-hero"] .world-card-banner-title')!.textContent).toBe(created.title);
     expect(world.querySelector('.world-card-banner-eyebrow')!.textContent).toBe('Your World');
     // One world at a time: the World Space lists no other worlds.
-    expect(world.querySelector('[data-world-card="compact"]')).toBeNull();
+    expect(world.querySelector('[data-world-card="full"]')).toBeNull();
     expect([...world.querySelectorAll('[role="tab"]')].map(entry => entry.textContent)).toEqual(['Blueprint', 'Chapters', 'Codex', 'Assets', 'Info']);
     // Chapter 1 is still being written, so the world has no chapters yet.
     expect(world.querySelector('[data-testid="world-space-no-chapters"]')).toBeTruthy();

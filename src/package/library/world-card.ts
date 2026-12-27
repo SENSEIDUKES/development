@@ -1,8 +1,7 @@
 /**
- * `@seihouse/library/world-card` — one WorldCard with Full, Compact, and Info cover faces, and the wide Feature card.
+ * `@seihouse/library/world-card` — one WorldCard with Full and Info cover faces, the Compact tile, Menu row and wide Feature card.
  *
- * The Info page, full discovery face, and compact creator face. Home, the
- * world detail, and Create render these,
+ * Home, Discover, the world detail, and Create render these,
  * so a change to a size shows everywhere that size appears. Hosts supply the
  * world display data and every destination.
  */

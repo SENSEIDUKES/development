@@ -1,5 +1,4 @@
 import type { HomeWorld, StoryDetailDisplay, WorldActivityStatus, WorldPermissions } from '@seihouse/library/home';
-import type { CreatorWorld } from '@seihouse/library/creator-space';
 import { featuredNovel } from '../light-novels-home/previewData';
 import { SAMPLE_CREATOR_WORLDS } from '../creator-space/previewData';
 
@@ -97,16 +96,6 @@ export function previewStory({ recentlyRead, titleLength, cover, activity, readi
   } satisfies HomeWorld & StoryDetailDisplay;
 }
 
-/** Create's sample worlds, led by the featured novel with the chosen states. */
-export function previewCreatorWorlds({ titleLength, cover }: WorldCardPreviewState): CreatorWorld[] {
-  const [first, ...rest] = SAMPLE_CREATOR_WORLDS;
-  return [{
-    ...first,
-    title: titleLength === 'long' ? LONG_TITLE : first.title,
-    imageUrl: cover === 'missing' ? undefined : first.imageUrl,
-  }, ...rest];
-}
-
 const GRID_GENRES = ['Xianxia', 'Fantasy', 'Wuxia', 'Military', 'Romance', 'Mystery'];
 
 /** A Home grid of several worlds, to judge how the cards read side by side. */
@@ -163,7 +152,7 @@ export function previewBrowseWorlds(state: WorldCardPreviewState): HomeWorld[] {
     // The sample extras are English worlds by SENSEI, with no synopsis of their own yet.
     originalLanguage: 'en', creatorLanguage: 'en', titleTranslations: undefined, synopsis: undefined,
   }))];
-  // Mixed activity, so the Compact dots can be judged side by side (a quiet world shows none).
+  // Mixed activity, shown in each world's story information.
   const ACTIVITY: (HomeWorld['activityStatus'])[] = ['active-now', 'active-this-week', 'quiet', 'active-now', undefined, 'active-this-week', 'quiet'];
   worlds.forEach((world, index) => { if (index > 0) world.activityStatus = ACTIVITY[index % ACTIVITY.length]; });
   if (state.catalogue !== 'multilingual') return worlds;

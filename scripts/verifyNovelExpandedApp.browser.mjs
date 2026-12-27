@@ -1204,7 +1204,7 @@ async function walk(browser, viewport, sample) {
   check((await worldSpace.locator('.world-card-banner-eyebrow').textContent()).trim() === 'Your World', 'The world card should be named Your World.');
   check((await worldSpace.getByRole('heading', { level: 1 }).textContent()) === 'World Space', 'The World Space should carry its name.');
   check((await worldSpace.locator('[data-testid="world-space-hero"] .world-card-banner-title').textContent()).trim().length > 0, 'The spotlight should name the world being worked on.');
-  check(await worldSpace.locator('[data-world-card="compact"]').count() === 0, 'The World Space should show one world, never the list of them.');
+  check(await worldSpace.locator('[data-world-card="full"]').count() === 0, 'The World Space should show one world, never the list of them.');
   check(JSON.stringify(await worldSpace.getByRole('tab').allTextContents()) === JSON.stringify(['Blueprint', 'Chapters', 'Codex', 'Assets', 'Info']),
     'The world should show Blueprint, Chapters, Codex, Assets and Info.');
   check(await worldSpace.getByRole('button', { name: 'Sequential Art' }).isDisabled(), 'Sequential Art waits until it exists.');

@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { CreatorWorld } from '../../creator-space/shared/creatorSpaceContracts';
 import type { HomeWorld } from '../../light-novels-home/shared/homeContracts';
 import type { StoryDetailDisplay } from '../../light-novels-home/shared/storyDetailContracts';
 import { WorldCard } from './WorldCard';
@@ -26,7 +27,6 @@ it('keeps the 2:3 art clean but for the SEN sash, with the title and genre | cre
   act(() => root.render(<WorldCard world={world} senSash onOpen={onOpen} />));
 
   const tile = container.querySelector<HTMLElement>('[data-world-card-tile="full"]')!;
-  expect(tile.getAttribute('data-cover-shape')).toBe('tall');
   const card = tile.querySelector('[data-world-card="full"]')!;
   expect((card as HTMLElement).style.getPropertyValue('--world-card-glow')).not.toBe('');
   const open = card.querySelector<HTMLButtonElement>('.world-card-base-open')!;
@@ -80,16 +80,30 @@ it('wears host-supplied creator lettering, alive, in its line without assigning 
   expect(container.querySelector('.world-card-caption-creator [data-element]')).toBeNull();
 });
 
-it('marks a busy world in the cover corner, green now and yellow this week, and a quiet one not at all', () => {
-  const mark = (activityStatus?: HomeWorld['activityStatus']) => {
-    act(() => root.render(<WorldCard world={{ ...world, activityStatus }} onOpen={() => {}} />));
-    return container.querySelector('.world-card-base-media .world-card-activity-mark');
-  };
-  expect(mark('active-now')?.getAttribute('data-activity')).toBe('active-now');
-  expect(container.querySelector('.world-card-base-open')?.getAttribute('aria-label')).toContain('Active now');
-  expect(mark('active-this-week')?.getAttribute('title')).toBe('Active this week');
-  expect(mark('quiet')).toBeNull();
-  expect(mark(undefined)).toBeNull();
+it('keeps activity off every card face', () => {
+  const busy = { ...world, activityStatus: 'active-now' as const };
+  act(() => root.render(<>
+    <WorldCard world={busy} onOpen={() => {}} />
+    <WorldCardFeature world={busy} onOpen={() => {}} />
+    <WorldCardMenu world={busy} onOpen={() => {}} />
+  </>));
+  expect(container.querySelectorAll('[data-world-card]')).toHaveLength(3);
+  expect(container.querySelector('[data-activity], [title^="Active"], .world-card-activity-dot')).toBeNull();
+  expect(container.innerHTML).not.toContain('Active now');
+});
+
+it('shows one of the creator’s own worlds, holding the glow of the chosen one', () => {
+  const mine: CreatorWorld = { id: 'mine', title: 'Garden Ship', chapterCount: 2, status: 'draft', updatedAt: '2026-12-27', genre: 'Interstellar', imageUrl: '/own.png' };
+  act(() => root.render(<WorldCard world={mine} displayStatus={{ view: 'library', value: mine.status }} selected onOpen={() => {}} />));
+  const card = container.querySelector<HTMLElement>('#creator-world-mine')!;
+  expect(card.getAttribute('data-selected')).toBe('true');
+  expect(card.querySelector('.world-card-base-open')?.getAttribute('aria-pressed')).toBe('true');
+  expect(container.querySelector('.world-card-caption-details')?.textContent).toBe('Interstellar | Draft');
+  expect(card.querySelector('.world-card-cover-image')?.hasAttribute('data-fallback-cover')).toBe(false);
+
+  act(() => root.render(<WorldCard world={mine} fallbackCover selected={false} onOpen={() => {}} />));
+  expect(container.querySelector('.world-card-cover-image')?.getAttribute('data-fallback-cover')).toBe('true');
+  expect(container.querySelector('[data-world-card="full"]')?.hasAttribute('data-selected')).toBe(false);
 });
 
 it('opens the story information with a press and hold on the cover, never entering the world', async () => {
@@ -825,8 +839,8 @@ it('loops the world’s own motion picture, muted, behind the Feature card', () 
   play.mockRestore();
 });
 
-it('reads the Menu row like every card: genre | creator | status, with the activity mark on its cover', () => {
-  act(() => root.render(<WorldCardMenu world={{ ...world, publicationStatus: 'ongoing', activityStatus: 'active-now',
+it('reads the Menu row like every card: genre | creator | status', () => {
+  act(() => root.render(<WorldCardMenu world={{ ...world, publicationStatus: 'ongoing',
     creatorTitle: { element: 'lightning', intensity: 'rare' } }} chapter={{ number: 7, title: 'Skybound Ruins' }} onOpen={() => {}} />));
   const row = container.querySelector('[data-world-card="menu"]')!;
   // The lettering's layers each repeat the name, so the line is read around it.
@@ -834,6 +848,5 @@ it('reads the Menu row like every card: genre | creator | status, with the activ
   expect(meta.startsWith('Xianxia | SENSEI')).toBe(true);
   expect(meta.endsWith('SENSEI | On Going')).toBe(true);
   expect(row.querySelector('.world-card-menu-creator [data-element="lightning"]')).not.toBeNull();
-  expect(row.querySelector('.world-card-menu-cover .world-card-activity-mark')?.getAttribute('data-activity')).toBe('active-now');
-  expect(row.getAttribute('aria-label')).toContain('creator SENSEI, On Going, Active now');
+  expect(row.getAttribute('aria-label')).toContain('creator SENSEI, On Going');
 });

@@ -4,7 +4,6 @@ import { ElementalTitle } from '@seihouse/elemental-title';
 import { useDominantColor } from '@seihouse/sen/motion-picture';
 import type { WorldCardFeatureProps } from '../shared/worldCardContracts';
 import { prefersReducedMotion, WorldCardBackdropVideo, type WorldCardBackdropVideoHandle } from './WorldCardBackdropVideo';
-import { WorldCardActivityMark } from './WorldCardActivityMark';
 import { WorldCardRibbon } from './WorldCardRibbon';
 import { WORLD_STATUS_LABELS } from './worldCardStatus';
 import { authorText, useLanguagePeek, useWorldTitle } from './worldCardText';
@@ -61,10 +60,7 @@ export function WorldCardFeature({ world, onOpen, displayStatus, label = 'Featur
     <span className="world-card-banner-wash" aria-hidden="true" />
     {senSash && <span className="world-card-banner-sash" aria-hidden="true"><WorldCardRibbon /></span>}
     {/* The section's name sits in the corner, off the art; the words below keep fixed places. */}
-    {/* The world's activity mark leads the corner tag (or stands in the corner alone). */}
-    {label
-      ? <p className="world-card-banner-eyebrow"><WorldCardActivityMark status={world.activityStatus} className="world-card-banner-activity" />{label}</p>
-      : <WorldCardActivityMark status={world.activityStatus} className="world-card-banner-activity world-card-banner-activity-corner" />}
+    {label && <p className="world-card-banner-eyebrow">{label}</p>}
     <div className="world-card-banner-body">
       <h3 className="world-card-banner-title font-display" {...authorText(title.lang)}>{title.text}</h3>
       {world.creatorName && <p className="world-card-banner-byline">

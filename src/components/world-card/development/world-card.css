@@ -1,6 +1,6 @@
 @import '@seihouse/elemental-title/styles.css';
 
-/* World Card — one card renderer with full and compact faces. */
+/* World Card — one card renderer for the Full card and the Info cover. */
 
 .world-card-base {
   --world-card-glow: rgba(4, 172, 255, 0.6);
@@ -126,9 +126,8 @@
 }
 .world-card-ribbon-star { display: inline-block; flex: none; width: 0.34em; height: 0.34em; transform: rotate(45deg); background: #d4af37; box-shadow: 0 0 5px rgba(212, 175, 55, 0.85); }
 
-/* Full and Compact: the art above, the title and details beneath, at one height so a grid of many lines up. */
-.world-card-tile { --world-card-aspect: 2 / 3; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; height: 100%; }
-.world-card-tile[data-cover-shape='square'] { --world-card-aspect: 1 / 1; }
+/* Full: the art above, the title and details beneath, at one height so a grid of many lines up. */
+.world-card-tile { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; height: 100%; }
 .world-card-caption { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; padding-inline: 0.125rem; cursor: pointer; }
 .world-card-caption-title {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
@@ -153,8 +152,6 @@
 .world-card-base-open { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 /* A Novel's information control is the keyboard's: it shows only while focused. */
 .world-card-base-format-quiet:not(:focus-visible) { opacity: 0; pointer-events: none; }
-/* With an activity mark in the corner, a visible format mark steps aside for it. */
-.world-card-base-media:has(.world-card-activity-mark) .world-card-base-format:not(.world-card-base-format-quiet) { left: 1.5rem; }
 .world-card-feature {
   display: inline-flex; align-items: center; gap: 0.25rem; height: 1.35rem; padding-inline: 0.4rem;
   border: 1px solid rgba(203, 213, 225, 0.7); border-radius: 0.3rem; color: #e5e7eb;
@@ -169,13 +166,8 @@
   .world-card-base:is(:has(.world-card-base-open:active), [data-world-card='info-cover']:active) :is(.world-card-cover-image, .world-card-cover-fallback, .motion-picture-still, .motion-picture-clip) { transform: none; }
 }
 
-/* Compact: the same art and caption, sized for Create's row. */
-.world-card-compact .world-card-compact-media {
-  /* Shown beneath the art, and alone when a world has no reachable image. */
-  background: radial-gradient(120% 90% at 30% 10%, rgba(4, 172, 255, 0.22), transparent 60%),
-    radial-gradient(90% 70% at 80% 100%, rgba(212, 175, 55, 0.16), transparent 65%), #070b14;
-}
-.world-card-compact .world-card-compact-fallback { opacity: 0.55; filter: saturate(0.7); }
+/* The host's own art standing in for a world with no cover yet (Create) stays quieter than a real cover. */
+.world-card-cover-image[data-fallback-cover='true'] { opacity: 0.55; filter: saturate(0.7); }
 
 /* The dialog sits above the card and keeps the story information in the viewport. */
 .world-card-story-backdrop { background: rgba(2, 5, 12, 0.72); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
@@ -820,19 +812,6 @@
    (Thai, Vietnamese, Hindi), keeps a right-to-left name reading correctly while it sits on the
    page's side like every other name, and fades out at the edge when a name is longer than the
    card (an animated title is one piece, so it cannot end in an ellipsis). */
-/* On the art's top-left corner (the sash keeps the bottom-right), with a soft glow of its own color. */
-/* The activity mark: one still dot in a cover's top corner, on every card (green now, yellow this week). */
-.world-card-activity-mark {
-  position: absolute; z-index: 6; top: 0.5rem; inset-inline-start: 0.5rem; width: 0.5rem; height: 0.5rem; border-radius: 50%;
-  box-shadow: 0 0 8px currentColor, 0 1px 3px rgba(0, 0, 0, 0.45); pointer-events: none;
-}
-.world-card-activity-mark[data-activity='active-now'] { color: rgba(52, 211, 153, 0.7); }
-.world-card-activity-mark[data-activity='active-this-week'] { color: rgba(251, 191, 36, 0.45); }
-.world-card-compact-tile-activity { z-index: 3; top: 0.4rem; inset-inline-start: 0.4rem; }
-.world-card-menu-activity { top: 0.25rem; inset-inline-start: 0.25rem; width: 0.4rem; height: 0.4rem; }
-/* On the Feature card the mark leads the corner tag; with no tag it stands in the corner. */
-.world-card-banner-activity { position: static; display: inline-block; margin-inline-end: 0.5em; vertical-align: 0.05em; }
-.world-card-banner-activity-corner { position: absolute; z-index: 1; top: 1rem; inset-inline-start: 1rem; }
 /* A small cover: the sash takes a larger share of the corner and smaller lettering, so SEN and
    both stars stay inside the band. */
 .world-card-compact-tile-cover .world-card-ribbon { width: 56cqw; height: 56cqw; }

@@ -68,7 +68,7 @@ it('shows the creator workspace, its two readings and the world count', () => {
 
 it('selects the most recent world first and retargets exactly two actions to the tapped world', () => {
   const props = renderPage();
-  const cards = Array.from(container.querySelectorAll<HTMLElement>('.world-card-compact'));
+  const cards = Array.from(container.querySelectorAll<HTMLElement>('.creator-space-worlds [data-world-card="full"]'));
   const opens = cards.map(card => card.querySelector<HTMLElement>('.world-card-base-open')!);
   expect(opens.map(open => open.getAttribute('aria-label'))).toEqual([
     'Open The Last Lotus of the Jade Empire, 24 chapters, Draft. Press and hold for story information',
@@ -95,7 +95,7 @@ it('selects the most recent world first and retargets exactly two actions to the
 
 it('keeps Edit open but stops Continue for a world that reached its ending', () => {
   const props = renderPage();
-  click(container.querySelectorAll<HTMLElement>('.world-card-compact .world-card-base-open')[2]);
+  click(container.querySelectorAll<HTMLElement>('.creator-space-worlds .world-card-base-open')[2]);
   expect((button('Continue') as HTMLButtonElement).disabled).toBe(true);
   expect(selected()?.textContent).toContain('This story has reached its ending.');
   click(button('Edit'));

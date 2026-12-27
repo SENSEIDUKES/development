@@ -161,10 +161,10 @@
 
 /* Worlds: two cards and a visible edge of the next on a phone. */
 [data-creator-space] .creator-space-worlds > li { width: min(46%, 13.5rem); }
-/* The world tiles themselves are World Card's Compact size (world-card.css). */
+/* The worlds themselves are World Card's Full card (world-card.css). */
 [data-creator-space] .creator-space-world-skeleton {
   width: min(46%, 13.5rem);
-  aspect-ratio: 11 / 12;
+  aspect-ratio: 2 / 3;
   flex: 0 0 auto;
 }
 

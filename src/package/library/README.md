@@ -366,7 +366,7 @@ every media operation the same reveal.
 
 **0.8.0 (breaking):** `@seihouse/library/world-card` no longer exports
 `WorldCardCompact`, `WorldCardMini`, or `WorldCardMiniProps`. Use
-`WorldCard face="compact"` for creator tiles. The unused mock Mini row was
+`WorldCard` for creator tiles. The unused mock Mini row was
 removed; a real Mini face can be designed later. The Info cover uses
 `WorldCard face="info"` through `WorldCardInfo`.
 
@@ -388,7 +388,7 @@ removed; a real Mini face can be designed later. The Info cover uses
 | `./home` | Library Home, discovery and story-detail surfaces |
 | `./creator-space` | The Create page: Creator Space tiles, the Creator Toolkit preview and the Your worlds row over host-supplied worlds, Energy and destinations |
 | `./discover` | The Discover page, as store-front shelves: Featured, New Chapters and My updates (newest first), the Fate Survival feature, Heavenly Rankings in the host's order, Events and Browse by Genre, over host-supplied worlds, releases and destinations |
-| `./world-card` | The shared `WorldCard` with Full, Compact, and Info cover faces, plus its Info page — over host-supplied world display data and destinations |
+| `./world-card` | The shared `WorldCard` with Full and Info cover faces, the Compact tile, and its Info page — over host-supplied world display data and destinations |
 | `./story-seed` | Authenticated Story Bank, Help and branded creation journey; Story Seed Settings own the Story Language and Reading Mode a new story starts with |
 | `./generation` | First-party HARNESS workspace composition: the novel page with the same Story Settings panels as `./stories`, plus the developer inspection (CAPA skill instructions, the Official Requirements, slot uploads) when a development host sets `showHarnessInternals` |
 | `./stories` | A reader's HARNESS stories over host-supplied storage and writer: `useLibraryStories` (one controller with the Library's defaults), `StoryPages` (a story's World Info page, with Manifest on its cover and its Story Settings, and its Reader, with the Aura Veil while a chapter is written), `harnessStoryDisplay` and `storyHomeWorlds` (Home cards, newest first, with the host's covers), `StorySettings` and `CreateStorySettings` (language, Reading Mode, CAPA skill slots, Media Loadout; Create's as a draft the host keeps), `storyCoverRequest`, `STORY_COVER_CHOICES` and the `StoryCoverService` port (make one or three, keep one, let go of the rest) Also `WorldSpace`, the creator's page for one of their worlds (Feature card, Blueprint, Chapters and tagging, Codex, Assets, Info), from `src/components/world-space/`. |

@@ -123,7 +123,7 @@ describe('the World Space', { timeout: 20_000 }, () => {
     expect(hero.querySelector<HTMLImageElement>('img.world-card-banner-still')!.getAttribute('src')).toBe('/covers/drowned-name.png');
     expect(view().querySelector('[data-testid="world-space-standing"]')!.textContent).toBe('DraftMade in SEN3 chapters');
     // One world at a time: no other world is listed, and nothing here moves to another world.
-    expect(view().querySelector('[data-world-card="compact"]')).toBeNull();
+    expect(view().querySelector('[data-world-card="full"]')).toBeNull();
     expect(view().querySelector('[aria-label="Next world"], [aria-label="Previous world"]')).toBeNull();
     // A tap on the card enters the world: its World Info.
     await click(hero.querySelector('.world-card-banner-open'), 'the world card');

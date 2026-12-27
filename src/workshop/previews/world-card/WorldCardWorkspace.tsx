@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useLibraryAssets } from '@seihouse/library/presentation';
 import { useInterfaceLanguageTranslation } from '@seihouse/library/profile';
 import { WorldCard, WorldCardCompactGrid, WorldCardCompactPicks, WorldCardCompactTile, WorldCardFeature, WorldCardFeatureCarousel, WorldCardLanguageProvider, WorldCardMenu, languageName, resolveWorldTitle } from '@seihouse/library/world-card';
 import type { WorldCardDisplayStatus } from '@seihouse/library/world-card';
-import type { CreatorWorld } from '@seihouse/library/creator-space';
 import { FeatureWorkspace } from '../../FeatureWorkspace';
 import { workshopEntries } from '../../manifest';
 import { featuredExpansions } from '../light-novels-home/previewData';
 import {
-  previewArcs, previewBrowseWorlds, previewChapters, previewReadingChapter, PREVIEW_BRANCH, previewCreatorWorlds, previewStory,
+  previewArcs, previewBrowseWorlds, previewChapters, previewReadingChapter, PREVIEW_BRANCH, previewStory,
   type WorldCardBlueprintPreview, type WorldCardChapterMapPreview, type WorldCardCover, type WorldCardSashPreview, type WorldCardDestinations, type WorldCardPreviewState,
   type WorldCardCataloguePreview, type WorldCardHeroPreview, type WorldCardReaderLanguage, WORLD_CARD_READER_LANGUAGES, type WorldCardReadingPreview, type WorldCardRecentlyRead, type WorldCardStatusPreview, type WorldCardTitleLength,
 } from './previewData';
@@ -52,14 +50,6 @@ const CARD_STATUS_PREVIEW: Record<WorldCardStatusPreview, WorldCardDisplayStatus
   'library-complete': { view: 'library', value: 'complete' },
 };
 
-/** Stable pick of the Library's own art for a world with no cover yet (matches Create). */
-function fallbackCover(id: string, images: readonly string[]) {
-  if (!images.length) return undefined;
-  let hash = 0;
-  for (const character of id) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
-  return images[hash % images.length];
-}
-
 function Stage({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return <section className="space-y-3" aria-label={title}>
     <header>
@@ -68,17 +58,6 @@ function Stage({ title, note, children }: { title: string; note?: string; childr
     </header>
     {children}
   </section>;
-}
-
-function CompactRow({ worlds, senSash, onOpen }: { worlds: readonly CreatorWorld[]; senSash: boolean; onOpen: (world: CreatorWorld) => void }) {
-  const { homeImages = [] } = useLibraryAssets();
-  const [selectedId, setSelectedId] = useState(worlds[0]?.id);
-  return <ul className="flex gap-3 overflow-x-auto pb-4" aria-label="Your worlds">
-    {worlds.slice(0, 3).map(world => <li key={world.id} className="w-[min(46%,13.5rem)] flex-none sm:w-[13.5rem]">
-      <WorldCard face="compact" senSash={senSash} world={world} cover={world.imageUrl ?? fallbackCover(world.id, homeImages)} fallbackCover={!world.imageUrl}
-            selected={world.id === selectedId} onOpen={() => { setSelectedId(world.id); const cover = world.imageUrl ?? fallbackCover(world.id, homeImages); onOpen(cover ? { ...world, imageUrl: cover } : world); }} />
-    </li>)}
-  </ul>;
 }
 
 /**
@@ -94,8 +73,7 @@ function WorldCardStageCards({ view, state, onAction }: {
   view: View; state: WorldCardPreviewState; onAction: (message: string) => void;
 }) {
   const story = previewStory(state);
-  const worlds = previewCreatorWorlds(state);
-  const [openedWorld, setOpenedWorld] = useState<CreatorWorld | typeof story | null>(null);
+  const [openedWorld, setOpenedWorld] = useState<typeof story | null>(null);
   const infoWorld = openedWorld?.id === story.id ? story : openedWorld ?? story;
   const show = (candidate: View) => view === 'all' || view === candidate;
 
@@ -160,9 +138,6 @@ function WorldCardStageCards({ view, state, onAction }: {
             <WorldCardCompactTile world={world} senSash={world.id === story.id && state.sash === 'shown'} onOpen={() => world.id === story.id ? setOpenedWorld(story) : onAction(`Open ${world.title}`)} />
           </li>)}
         </WorldCardCompactGrid>
-      </Stage>
-      <Stage title="Create tile (retiring)" note="Create · Your worlds. Becomes the Show card when Create moves to it.">
-        <CompactRow key={`${state.titleLength}-${state.cover}`} worlds={worlds} senSash={state.sash === 'shown'} onOpen={setOpenedWorld} />
       </Stage>
     </>}
   </div>;
@@ -310,7 +285,7 @@ function WorldCardWorkspaceShell() {
         </div>,
       }, {
         id: 'states',
-        description: 'Full card progress changes with its public or personal-library context. Reader history, reading position and the Info page destinations stay on the Info page. Activity appears only in the Full card’s story panel.',
+        description: 'Full card progress changes with its public or personal-library context. Reader history, reading position and the Info page destinations stay on the Info page. Activity appears only in the story information: World Info’s Information and the Full card’s press and hold.',
         content: <div className="flex flex-col gap-3">
           <label className="flex flex-col gap-1 text-xs">Full card progress
             <select className={selectClass} value={state.cardStatus} onChange={event => update({ cardStatus: event.target.value as WorldCardStatusPreview })}>

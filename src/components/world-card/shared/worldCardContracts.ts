@@ -88,14 +88,19 @@ export interface WorldCardInfoCoverProps {
   hideFallback?: boolean;
 }
 
-/** Full card: the discovery card on Home, the 2:3 cover with its caption beneath. */
+/** Full card: the 2:3 cover with its caption beneath, on Home, Discover and Create. */
 export type WorldCardDisplayStatus =
   | { view: 'public'; value: 'ongoing' | 'completed' }
   | { view: 'library'; value: CreatorWorldStatus };
 
 export interface WorldCardProps {
-  world: HomeWorld;
+  /** A Home world, or one of the creator's own on Create. */
+  world: HomeWorld | CreatorWorld;
   onOpen: () => void;
+  /** True when `world.imageUrl` is the host's fallback art rather than the world's own cover. */
+  fallbackCover?: boolean;
+  /** Holds the card's glow while it is the host's chosen world; omit it where cards are not chosen. */
+  selected?: boolean;
   /** Host-supplied progress for the surface showing this card. Unknown status stays hidden. */
   displayStatus?: WorldCardDisplayStatus;
   /**
@@ -122,21 +127,4 @@ export interface WorldCardFeatureProps {
   active?: boolean;
   /** The pill under the words; the whole card is the door. `null` leaves it out. Defaults to "Enter World". */
   actionLabel?: string | null;
-}
-
-/** Compact card: the creator's world tile on Create, square art with its caption beneath. */
-export interface WorldCardCompactProps {
-  world: CreatorWorld;
-  /** Resolved art; the host picks a fallback for worlds with no cover yet. */
-  cover?: string;
-  /** True when `cover` is host fallback art rather than the world's own. */
-  fallbackCover?: boolean;
-  selected?: boolean;
-  /** Opens this world's Info page; the host owns navigation. */
-  onOpen: () => void;
-  /**
-   * Shows the SEN sash across the cover's corner. Off unless the host awards it; the sash is
-   * reserved for a distinction the host defines (for example, a completed novel).
-   */
-  senSash?: boolean;
 }

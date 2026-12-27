@@ -2,16 +2,14 @@ import { useState, type ReactNode } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { ElementalTitle } from '@seihouse/elemental-title';
 import type { HomeWorld } from '../../light-novels-home/shared/homeContracts';
-import { WorldCardActivityMark } from './WorldCardActivityMark';
 import { WorldCardCover } from './WorldCardCover';
 import { WorldCardRibbon } from './WorldCardRibbon';
-import { WORLD_ACTIVITY_DISPLAY } from './worldActivityDisplay';
 import { authorText, useLanguagePeek, useWorldTitle } from './worldCardText';
 import './world-card.css';
 
 /** What a Compact tile reads from a world; a Home world supplies it. */
 export type WorldCardCompactWorld = Pick<HomeWorld, 'id' | 'title' | 'imageUrl' | 'genre' | 'creatorName' | 'creatorTitle'
-  | 'creatorLanguage' | 'originalLanguage' | 'titleTranslations' | 'activityStatus'>;
+  | 'creatorLanguage' | 'originalLanguage' | 'titleTranslations'>;
 
 /**
  * Compact: the dense browsing tile for pages that show many worlds at once (Discover, search,
@@ -36,17 +34,12 @@ export function WorldCardCompactTile({ world, detail, onOpen, senSash = false }:
   const creatorTitle = world.creatorTitle;
   const title = useWorldTitle(world);
   const language = useLanguagePeek(title);
-  // A world busy with its people (reading, branching, continuing it) shows a still dot in the
-  // cover's top-left corner. A quiet one shows nothing: quiet is an opening to take the world on,
-  // never a mark against it.
-  const activity = world.activityStatus && world.activityStatus !== 'quiet' ? WORLD_ACTIVITY_DISPLAY[world.activityStatus] : undefined;
   return <div className="world-card-compact-tile" data-world-card="compact-tile">
     <span className="world-card-compact-tile-cover">
       <WorldCardCover src={world.imageUrl} title={world.title} decorative />
       {senSash && <WorldCardRibbon />}
-      <WorldCardActivityMark status={world.activityStatus} className="world-card-compact-tile-activity" />
       <button type="button" className="world-card-compact-tile-open" onClick={onOpen}
-        aria-label={`Open ${title.text}${language.spokenLanguage ? `, in ${language.spokenLanguage}` : ''}${creatorName ? `, creator ${creatorName}` : ''}${line ? `, ${line}` : ''}${activity ? `, ${activity.label}` : ''}`} />
+        aria-label={`Open ${title.text}${language.spokenLanguage ? `, in ${language.spokenLanguage}` : ''}${creatorName ? `, creator ${creatorName}` : ''}${line ? `, ${line}` : ''}`} />
     </span>
     {/* The words repeat the art's open action for pointers; keyboards use the art's own control. */}
     <span className="world-card-compact-tile-caption" onClick={onOpen} {...language.hostProps}>
